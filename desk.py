@@ -86,10 +86,12 @@ def save(figs, out, png=True):
         canvas.save(out + ".png")
 
 if __name__ == "__main__":
-    ap = argparse.ArgumentParser(); ap.add_argument("csv"); ap.add_argument("--minutes", type=float, default=2085.7); ap.add_argument("--hv", type=float, default=0.2394); ap.add_argument("--out", default="desk"); ap.add_argument("--session", default=None, help="intraday log: t, spot, atm_iv [, straddle]")
+    ap = argparse.ArgumentParser(); ap.add_argument("csv"); ap.add_argument("--minutes", type=float, default=2085.7); ap.add_argument("--hv", type=float, default=0.2394); ap.add_argument("--out", default="desk"); ap.add_argument("--session", default=None, help="intraday log: t, spot, atm_iv [, straddle]"); ap.add_argument("--close", default=None, help="session close as a timestamp in the same clock as the log, e.g. \"2026-12-21 21:00\" (default: 16:00 on the first day)")
     ap.add_argument("--logs", default="logs/*.csv"); ap.add_argument("--lab-dir", default="lab"); ap.add_argument("--journal", default="paper_trades.csv")
-    ap.add_argument("--no-png", action="store_true", help="skip the PNG (no Chrome/kaleido needed)"); a = ap.parse_args()
+    ap.add_argument("--no-png", action="store_true", help="skip the PNG (no Chrome/kaleido needed)")
+    ap.add_argument("--scale", type=float, default=1.5, help="vertical size of each section relative to the original (1.0 = old compact layout)"); a = ap.parse_args()
     fb, fc, fl, board, top, meta = build(a.csv, a.minutes, a.hv, a.out); figs = [fb] + build.extra + [fc, fl]
-    figs.append(rt.render(rt.analyse(rt.load_session(a.session)), "SESSION: realised vs implied", False) if a.session else rt.render_pending(rt.calibration(days=60)))
+    figs.append(rt.render(rt.analyse(rt.load_session(a.session, close=a.close)), "SESSION: realised vs implied", False) if a.session else rt.render_pending(rt.calibration(days=60)))
     figs.append(lw.lab_figure(a.logs, a.lab_dir, a.journal))
+    for f in figs[1:]: f.update_layout(height=int(f.layout.height * a.scale), font=dict(size=13))      # taller sections, bigger text; the command board (first figure) is left as is
     save(figs, a.out, png=not a.no_png)

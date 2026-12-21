@@ -15,9 +15,9 @@ def rv_window(t, S, minutes):
     j = np.searchsorted(t, t - minutes, side="right"); i = np.arange(len(t)); n = i - j; ok = n >= 3
     rv = np.where(ok, np.sqrt((C - C[j]) / np.maximum((D - D[j]) / MPY, 1e-12)), np.nan); return rv, np.where(ok, n, 0)
 
-def load_session(src, close_hhmm=(16, 0)):
+def load_session(src, close_hhmm=(16, 0), close=None):
     df = pd.read_csv(src) if isinstance(src, str) else src.copy(); df["t"] = pd.to_datetime(df["t"]); t0 = df.t.iloc[0]
-    close = t0.normalize() + pd.Timedelta(hours=close_hhmm[0], minutes=close_hhmm[1])
+    close = pd.Timestamp(close) if close else t0.normalize() + pd.Timedelta(hours=close_hhmm[0], minutes=close_hhmm[1])      # close: full timestamp, for a session that starts the evening before
     df["tmin"] = (df.t - t0).dt.total_seconds() / 60; df["T_rem"] = ((close - df.t).dt.total_seconds() / 60).clip(lower=0.5) / MPY
     if "straddle" not in df: df["straddle"] = 0.7979 * df.spot * df.atm_iv * np.sqrt(df.T_rem)
     df.attrs["T_total"] = (close - t0).total_seconds() / 60 / MPY; return df
