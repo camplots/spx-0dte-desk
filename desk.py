@@ -3,7 +3,7 @@
 # Votes are equal-weight and UNTESTED. They show how many simple metrics lean the same way, not statistical edge.
 import argparse, io, numpy as np, pandas as pd, plotly.graph_objects as go
 from plotly.subplots import make_subplots
-import chain_snapshot as cs, trade_lens as tl, rvtrade as rt, engine_view as ev
+import chain_snapshot as cs, trade_lens as tl, rvtrade as rt, engine_view as ev, lab_view as lw
 from datetime import datetime
 
 def confluence(df, F, Kg, q, win=60):
@@ -83,7 +83,9 @@ def save(figs, out):
     canvas.save(out + ".png")
 
 if __name__ == "__main__":
-    ap = argparse.ArgumentParser(); ap.add_argument("csv"); ap.add_argument("--minutes", type=float, default=2085.7); ap.add_argument("--hv", type=float, default=0.2394); ap.add_argument("--out", default="desk"); ap.add_argument("--session", default=None, help="intraday log: t, spot, atm_iv [, straddle]"); a = ap.parse_args()
+    ap = argparse.ArgumentParser(); ap.add_argument("csv"); ap.add_argument("--minutes", type=float, default=2085.7); ap.add_argument("--hv", type=float, default=0.2394); ap.add_argument("--out", default="desk"); ap.add_argument("--session", default=None, help="intraday log: t, spot, atm_iv [, straddle]")
+    ap.add_argument("--logs", default="logs/*.csv"); ap.add_argument("--lab-dir", default="lab"); ap.add_argument("--journal", default="paper_trades.csv"); a = ap.parse_args()
     fb, fc, fl, board, top, meta = build(a.csv, a.minutes, a.hv, a.out); figs = [fb] + build.extra + [fc, fl]
     figs.append(rt.render(rt.analyse(rt.load_session(a.session)), "SESSION: realised vs implied", False) if a.session else rt.render_pending(rt.calibration(days=60)))
+    figs.append(lw.lab_figure(a.logs, a.lab_dir, a.journal))
     save(figs, a.out)
