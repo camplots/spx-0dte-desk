@@ -3,7 +3,7 @@
 # Votes are equal-weight and UNTESTED. They show how many simple metrics lean the same way, not statistical edge.
 import argparse, io, numpy as np, pandas as pd, plotly.graph_objects as go
 from plotly.subplots import make_subplots
-import chain_snapshot as cs, trade_lens as tl, rvtrade as rt, engine_view as ev, lab_view as lw
+import chain_snapshot as cs, trade_lens as tl, rvtrade as rt, engine_view as ev, lab_view as lw, mobile as mb
 from datetime import datetime
 
 def confluence(df, F, Kg, q, win=60):
@@ -94,10 +94,10 @@ def notes_for(has_session):
        "Each row is a trade structure. Five checks vote +1 (supports it), 0 (neutral) or -1 (against): trailing realised vs implied vol, dealer gamma, skew, cost to cross the spread, and displayed size.",
        "Net is the sum of the five votes. The top two rows are starred. The votes have equal weight and are untested, so a high net means the checks agree with each other, not that the trade has an edge.",
        "Belief gap is how far realised moves (or, for directional trades, the close) have to differ from what the market prices for the trade to break even. Smaller is easier to believe.",
-       "The right-hand table lists the confluence strikes: where open interest, gamma, implied density and tight quotes all rank high. They are the yellow bands on the chain panels below."]),
+       "The second table lists the confluence strikes: where open interest, gamma, implied density and tight quotes all rank high. They are the yellow bands on the chain panels below."]),
      ("Live engine panels", "Dealer positioning and how it has changed across the snapshots taken.", [
        "Field: net dealer gamma by strike over time. Red is net short gamma, where dealer hedging tends to add to moves. Blue is net long, where it tends to damp them. Call wall, put wall and gamma flip are drawn as lines.",
-       "Ladder: open interest by strike, calls on the left and puts on the right. Implied density: where the options market says the index is likely to finish. Hedge $ / 1%: the dealer hedging dollars a 1% move would trigger at each price.",
+       "Ladder: open interest by strike, calls to the left of zero and puts to the right. Implied density: where the options market says the index is likely to finish. Hedge $ / 1%: the dealer hedging dollars a 1% move would trigger at each price.",
        "Skew, signal components and realised vs implied vol are measured against the snapshots taken so far. Each needs more than three snapshots to show anything, and they get more reliable the more snapshots there are.",
        "Aggressor flow needs trade-by-trade prints. The chain snapshots don't include them, so that panel stays empty.",
        "Dealer gamma signs are an assumption (dealers long calls, short puts), not observed positioning."]),
@@ -171,30 +171,32 @@ document.addEventListener('touchmove',function(e){if(e.touches&&e.touches.length
 """
 
 def save(figs, out, png=True, notes=None, subtitle=""):
-    import os, html as H; os.makedirs(os.path.dirname(out) or ".", exist_ok=True)
+    import os, html as H; from plotly.offline import get_plotlyjs; os.makedirs(os.path.dirname(out) or ".", exist_ok=True)
     if png:
         from PIL import Image
         ims = [Image.open(io.BytesIO(f.to_image(format="png", width=1700, height=f.layout.height, scale=1))) for f in figs]
-    for f in figs: f.update_layout(width=None, autosize=True)          # responsive in the browser
+    import json
     notes = notes or [(f"Section {i + 1}", "", []) for i in range(len(figs))]
-    cards, links = [], []
+    cards, links, charts, template = [], [], [], {}
     for i, (f, (title, lead, bullets)) in enumerate(zip(figs, notes)):
-        zoomable = any(getattr(t, "type", "") not in ("table", "") for t in f.data)
-        cfg = {"responsive": True, "scrollZoom": False, "doubleClick": False, "displaylogo": False, "displayModeBar": bool(zoomable),
-               "modeBarButtons": [["zoomIn2d", "zoomOut2d", "autoScale2d"]]}                       # zoom only through the buttons
-        body = f.to_html(full_html=False, include_plotlyjs=(i == 0), config=cfg)
+        fj = json.loads(f.to_json()); template = fj["layout"].pop("template", template)
+        body, drawn = mb.section(fj, i); charts += drawn
         lis = "".join(f"<li>{H.escape(b)}</li>" for b in bullets)
         links.append(f'<a href="#s{i}">{H.escape(title.split(":")[0])}</a>')
         cards.append(f'<section class="card" id="s{i}"><div class="head"><div class="row"><span class="num">{i + 1}</span><h2>{H.escape(title)}</h2></div>'
-                     f'<p class="lead">{H.escape(lead)}</p></div><p class="hint">Swipe sideways inside the panel to see all of it. Use the + and - buttons to zoom.</p>'
-                     f'<div class="plot"><div class="plotin">{body}</div></div>'
-                     + (f'<details open><summary>How to read this</summary><ul>{lis}</ul></details>' if lis else "") + "</section>")
+                     f'<p class="lead">{H.escape(lead)}</p></div><div class="body">{body}</div>'
+                     + (f'<details><summary>How to read this</summary><ul>{lis}</ul></details>' if lis else "") + "</section>")
+    payload = json.dumps(dict(template=template, charts=charts)).replace("</", "<\\/")
+    draw = ("const P=" + payload + ";const CFG={responsive:true,scrollZoom:false,doubleClick:false,displaylogo:false,"
+            "modeBarButtons:[['zoomIn2d','zoomOut2d','autoScale2d']]};"
+            "for(const [id,data,layout] of P.charts){const l=Object.assign({template:P.template},layout);"
+            "const c=data.some(t=>t.type==='indicator')?Object.assign({},CFG,{displayModeBar:false}):CFG;Plotly.newPlot(id,data,l,c);}")
     page = ('<!doctype html><html lang="en"><head><meta charset="utf-8"><title>SPX 0DTE desk</title>'
             '<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, minimum-scale=1, user-scalable=no">'
-            f'<style>{CSS}</style></head><body><header class="top"><h1>SPX 0DTE desk</h1><p>{H.escape(subtitle)}</p></header>'
+            f'<style>{CSS}{mb.CSS}</style></head><body><header class="top"><h1>SPX 0DTE desk</h1><p>{H.escape(subtitle)}</p></header>'
             f'<nav><div>{"".join(links)}</div></nav><main>{"".join(cards)}</main>'
             '<footer>Research and visualisation only. No orders are placed. Paper trades are simulated at the bid and ask. Votes and signals are untested and show agreement between simple measures, not edge.</footer>'
-            f'<script>{SCRIPT}</script></body></html>')
+            f'<script>{get_plotlyjs()}</script><script>{draw}</script><script>{SCRIPT}</script></body></html>')
     open(out + ".html", "w", encoding="utf-8").write(page)
     if png:
         H_ = sum(i.height for i in ims); canvas = Image.new("RGB", (1700, H_), (11, 15, 26)); y = 0
