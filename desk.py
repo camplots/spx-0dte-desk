@@ -72,20 +72,24 @@ def build(csv, minutes, hv, out):
     fig_l.update_layout(margin=dict(t=90)); build.extra = [fig_e]
     return fig_b, fig_c, fig_l, board, top, dict(F=F, spot=spot, iv_atm=iv_atm, rv_ratio=rv_ratio, g=g, straddle=info["straddle"])
 
-def save(figs, out):
-    from PIL import Image
-    ims = [Image.open(io.BytesIO(f.to_image(format="png", width=1700, height=f.layout.height, scale=1))) for f in figs]
+def save(figs, out, png=True):
+    import os; os.makedirs(os.path.dirname(out) or ".", exist_ok=True)
+    if png:
+        from PIL import Image
+        ims = [Image.open(io.BytesIO(f.to_image(format="png", width=1700, height=f.layout.height, scale=1))) for f in figs]
     for f in figs: f.update_layout(width=None, autosize=True)          # responsive in the browser
     parts = [f.to_html(full_html=False, include_plotlyjs=(i == 0), config={"responsive": True}) for i, f in enumerate(figs)]
     open(out + ".html", "w").write("<html><body style='background:#0b0f1a;margin:0'>" + "".join(parts) + "</body></html>")
-    H = sum(i.height for i in ims); canvas = Image.new("RGB", (1700, H), (11, 15, 26)); y = 0
-    for i in ims: canvas.paste(i, (0, y)); y += i.height
-    canvas.save(out + ".png")
+    if png:
+        H = sum(i.height for i in ims); canvas = Image.new("RGB", (1700, H), (11, 15, 26)); y = 0
+        for i in ims: canvas.paste(i, (0, y)); y += i.height
+        canvas.save(out + ".png")
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(); ap.add_argument("csv"); ap.add_argument("--minutes", type=float, default=2085.7); ap.add_argument("--hv", type=float, default=0.2394); ap.add_argument("--out", default="desk"); ap.add_argument("--session", default=None, help="intraday log: t, spot, atm_iv [, straddle]")
-    ap.add_argument("--logs", default="logs/*.csv"); ap.add_argument("--lab-dir", default="lab"); ap.add_argument("--journal", default="paper_trades.csv"); a = ap.parse_args()
+    ap.add_argument("--logs", default="logs/*.csv"); ap.add_argument("--lab-dir", default="lab"); ap.add_argument("--journal", default="paper_trades.csv")
+    ap.add_argument("--no-png", action="store_true", help="skip the PNG (no Chrome/kaleido needed)"); a = ap.parse_args()
     fb, fc, fl, board, top, meta = build(a.csv, a.minutes, a.hv, a.out); figs = [fb] + build.extra + [fc, fl]
     figs.append(rt.render(rt.analyse(rt.load_session(a.session)), "SESSION: realised vs implied", False) if a.session else rt.render_pending(rt.calibration(days=60)))
     figs.append(lw.lab_figure(a.logs, a.lab_dir, a.journal))
-    save(figs, a.out)
+    save(figs, a.out, png=not a.no_png)
