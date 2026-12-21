@@ -212,4 +212,4 @@ if __name__ == "__main__":
     figs.append(lw.lab_figure(a.logs, a.lab_dir, a.journal))
     for f in figs[1:]: f.update_layout(height=int(f.layout.height * a.scale), font=dict(size=13))      # taller sections, bigger text; the command board (first figure) is left as is
     for f in figs: f.update_layout(dragmode=False, font=dict(family=FONT), modebar=dict(bgcolor="rgba(0,0,0,0)", color="#9aa4b8", activecolor="#ffffff"))      # no drag or pinch zoom inside the charts
-    save(figs, a.out, png=not a.no_png, notes=notes_for(bool(a.session)), subtitle=(a.label + " | quotes about 15 minutes delayed") if a.history else a.label)
+    save(figs, a.out, png=not a.no_png, notes=notes_for(bool(a.session)), subtitle=a.label)
