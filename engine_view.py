@@ -9,6 +9,7 @@ STATE = {"fresh": ("circle", "#ffd60a"), "tested": ("diamond", "#2e9be6"), "brea
 def engine_figure(eng, hv=None, note="", close_hhmm=(16, 0)):
     L = eng.last; K = L["K"]; S = L["S"]; times = list(eng.times); n = len(times); t0 = times[0]
     day0 = t0.replace(hour=9, minute=30, second=0, microsecond=0); close = t0.replace(hour=close_hhmm[0], minute=close_hhmm[1], second=0, microsecond=0)
+    if t0 < day0: day0 = t0 - timedelta(minutes=5); close = times[-1] + timedelta(minutes=max(5.0, 0.35 * (times[-1] - t0).total_seconds() / 60))      # logged before the open: show the span that was logged
     win = np.abs(K - S) <= 110; Kw = K[win]; st = L["straddle"]
     fig = make_subplots(rows=4, cols=4, column_widths=[0.46, 0.18, 0.18, 0.18], row_heights=[0.40, 0.17, 0.17, 0.26], horizontal_spacing=0.03, vertical_spacing=0.075,
         specs=[[{}, {}, {}, {}], [{"secondary_y": True}, {"type": "indicator", "colspan": 3}, None, None], [{"secondary_y": True}, {"colspan": 3}, None, None], [{}, {"type": "table", "colspan": 3}, None, None]],

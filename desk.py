@@ -32,16 +32,25 @@ def votes(df, res, rv_ratio, gex_total, F):
         out.append(dict(name=r["name"], k=k, v=v, total=sum(v.values()), gap=gap, res=r, minsize=min(sz)))
     return sorted(out, key=lambda o: (-o["total"], o["gap"] if np.isfinite(o["gap"]) else 9))
 
-def engine_from_chain(df, spot, minutes, t=None):
-    # run the live engine on the single chain so every engine panel is populated as far as one snapshot allows
+def engine_from_chain(df, spot, minutes, t=None, history=()):
+    # run the live engine on the chain(s): earlier snapshots first (history = [(chain, spot, time)]), then this one, so the time-based panels have something to show
     import spx0dte_field as sf
     sf.minutes_to_close = lambda tt: minutes
-    k = df.strike.values.astype(float); nn = np.full(len(k), np.nan); z = np.zeros(len(k))
-    c_ = dict(bid=df.c_bid.values, ask=df.c_ask.values, last=nn.copy(), vol=z.copy(), oi=df.c_oi.values, iv=df.c_iv_mid.values)
-    p_ = dict(bid=df.p_bid.values, ask=df.p_ask.values, last=nn.copy(), vol=z.copy(), oi=df.p_oi.values, iv=df.p_iv_mid.values)
-    eng = sf.Engine(mode="convention"); eng.update(sf.Snapshot(t or datetime(2026, 12, 21, 9, 31), float(spot), k, c_, p_, None)); return eng
+    eng = sf.Engine(mode="convention")
+    def snap(d, sp, tt):
+        k = d.strike.values.astype(float); nn = np.full(len(k), np.nan); z = np.zeros(len(k))
+        c_ = dict(bid=d.c_bid.values, ask=d.c_ask.values, last=nn.copy(), vol=z.copy(), oi=d.c_oi.values, iv=d.c_iv_mid.values)
+        p_ = dict(bid=d.p_bid.values, ask=d.p_ask.values, last=nn.copy(), vol=z.copy(), oi=d.p_oi.values, iv=d.p_iv_mid.values)
+        eng.update(sf.Snapshot(tt or datetime(2026, 12, 21, 9, 31), float(sp), k, c_, p_, None))
+    for hd, hs, ht in history: snap(hd, hs, ht)
+    snap(df, spot, t); return eng
 
-def build(csv, minutes, hv, out):
+def _t_et(d):
+    # quote time from the optional "t" column (UTC) as a naive New York time, which is what the engine panels expect
+    return pd.Timestamp(d.t.iloc[0]).tz_localize("UTC").tz_convert("America/New_York").tz_localize(None).to_pydatetime() if "t" in d.columns else None
+
+def build(csv, minutes, hv, out, history=(), label="frozen Friday-close quotes, Monday expiry"):
+    import os
     df, F, spot, T = cs.load(csv, minutes); fig_c, info = cs.dashboard(df, F, spot, T, minutes); Kg, ivg, q, sp, xr = cs.smile_density(df, F, T)
     iv_atm = float(np.interp(F, df.strike, df.iv_mid.interpolate().bfill().ffill())); g = info["gex"]; rv_ratio = hv / iv_atm
     res, mults, drifts = tl.analyse(df, F, T, iv_atm, Kg, q); fig_l = tl.render(df, F, spot, T, iv_atm, Kg, q, res, mults, drifts, f"TRADE LENS | held to the close, filled at bid/ask")
@@ -65,9 +74,13 @@ def build(csv, minutes, hv, out):
     import textwrap; notes = "<br>".join(textwrap.wrap(notes, 170))
     fig_c.update_layout(height=1340, margin=dict(b=90))
     fig_b.update_layout(template="plotly_dark", paper_bgcolor="#0b0f1a", height=520, width=1700, margin=dict(t=70, l=40, r=40, b=120),
-                        title=dict(text=f"SPX 0DTE DESK | forward {F:.1f} | index {spot:.2f} | straddle {info['straddle']:.1f} | frozen Friday-close quotes, Monday expiry", x=0.01, font=dict(size=15)),
+                        title=dict(text=f"SPX 0DTE DESK | forward {F:.1f} | index {spot:.2f} | straddle {info['straddle']:.1f} | {label}", x=0.01, font=dict(size=15)),
                         annotations=list(fig_b.layout.annotations) + [dict(text=notes, x=0.0, y=-0.02, xref="paper", yref="paper", showarrow=False, xanchor="left", yanchor="top", font=dict(size=11, color="#aaa"))])
-    try: fig_e = ev.engine_figure(engine_from_chain(df, spot, minutes), hv=hv, note="Friday-close quotes shown at Monday's open")
+    hist = []
+    for p in sorted(history):
+        if os.path.samefile(p, csv): continue
+        h, _, hsp, _ = cs.load(p, minutes); hist.append((h, hsp, _t_et(h)))
+    try: fig_e = ev.engine_figure(engine_from_chain(df, spot, minutes, _t_et(df), hist), hv=hv, note=(label if hist else "Friday-close quotes shown at Monday's open"))
     except Exception as e: fig_e = go.Figure(); fig_e.update_layout(template="plotly_dark", paper_bgcolor="#0b0f1a", height=200, width=1700, title=f"Engine panels unavailable: {e} (spx0dte_field.py must sit next to desk.py)")
     fig_l.update_layout(margin=dict(t=90)); build.extra = [fig_e]
     return fig_b, fig_c, fig_l, board, top, dict(F=F, spot=spot, iv_atm=iv_atm, rv_ratio=rv_ratio, g=g, straddle=info["straddle"])
@@ -89,8 +102,9 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser(); ap.add_argument("csv"); ap.add_argument("--minutes", type=float, default=2085.7); ap.add_argument("--hv", type=float, default=0.2394); ap.add_argument("--out", default="desk"); ap.add_argument("--session", default=None, help="intraday log: t, spot, atm_iv [, straddle]"); ap.add_argument("--close", default=None, help="session close as a timestamp in the same clock as the log, e.g. \"2026-12-21 21:00\" (default: 16:00 on the first day)")
     ap.add_argument("--logs", default="logs/*.csv"); ap.add_argument("--lab-dir", default="lab"); ap.add_argument("--journal", default="paper_trades.csv")
     ap.add_argument("--no-png", action="store_true", help="skip the PNG (no Chrome/kaleido needed)")
+    ap.add_argument("--history", default=None, help="glob of earlier chain snapshots (same format, with a t column) fed to the engine before the main one"); ap.add_argument("--label", default="frozen Friday-close quotes, Monday expiry", help="short description of the data, shown in the board title")
     ap.add_argument("--scale", type=float, default=1.5, help="vertical size of each section relative to the original (1.0 = old compact layout)"); a = ap.parse_args()
-    fb, fc, fl, board, top, meta = build(a.csv, a.minutes, a.hv, a.out); figs = [fb] + build.extra + [fc, fl]
+    import glob; fb, fc, fl, board, top, meta = build(a.csv, a.minutes, a.hv, a.out, glob.glob(a.history) if a.history else (), a.label); figs = [fb] + build.extra + [fc, fl]
     figs.append(rt.render(rt.analyse(rt.load_session(a.session, close=a.close)), "SESSION: realised vs implied", False) if a.session else rt.render_pending(rt.calibration(days=60)))
     figs.append(lw.lab_figure(a.logs, a.lab_dir, a.journal))
     for f in figs[1:]: f.update_layout(height=int(f.layout.height * a.scale), font=dict(size=13))      # taller sections, bigger text; the command board (first figure) is left as is
