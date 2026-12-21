@@ -95,8 +95,8 @@ class Engine:
             curve = np.where(K >= S, mid_c, mid_p + S - K); win = min(9, len(K) // 2 * 2 - 1)
             sm = savgol_filter(curve, win, 3) if win >= 5 else curve
             q = np.clip(np.gradient(np.gradient(sm, K), K), 0, None); q = savgol_filter(q, win, 2) if win >= 5 else q; q = np.clip(q, 0, None)
-            mass = np.trapz(q, K); q = q / mass if mass > 0 else q
-            p_up = float(np.trapz(q[K >= S], K[K >= S]) / max(np.trapz(q, K), 1e-12)) if mass > 0 else 0.5
+            mass = np.trapezoid(q, K); q = q / mass if mass > 0 else q
+            p_up = float(np.trapezoid(q[K >= S], K[K >= S]) / max(np.trapezoid(q, K), 1e-12)) if mass > 0 else 0.5
             if self.density_open is None and mass > 0: self.density_open = (K.copy(), q.copy())
             rr = np.nan
             try:

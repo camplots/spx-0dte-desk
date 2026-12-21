@@ -33,7 +33,7 @@ def engine_figure(eng, hv=None, note="", close_hhmm=(16, 0)):
     # ladder, density, hedge
     fig.add_trace(go.Bar(x=-oc[win], y=Kw, orientation="h", marker_color="#2e9be6", showlegend=False), 1, 2); fig.add_trace(go.Bar(x=op[win], y=Kw, orientation="h", marker_color="#e8472b", showlegend=False), 1, 2)
     fig.add_hline(y=S, line=dict(color="white", width=1), exclude_empty_subplots=False, row=1, col=2)
-    q = L["dens"]; sdT = st / (0.7979 * S); lnq = np.exp(-0.5 * ((np.log(K / S) + 0.5 * sdT ** 2) / sdT) ** 2) / (K * sdT * np.sqrt(2 * np.pi)); lnq = lnq / np.trapz(lnq, K) * np.trapz(q, K)
+    q = L["dens"]; sdT = st / (0.7979 * S); lnq = np.exp(-0.5 * ((np.log(K / S) + 0.5 * sdT ** 2) / sdT) ** 2) / (K * sdT * np.sqrt(2 * np.pi)); lnq = lnq / np.trapezoid(lnq, K) * np.trapezoid(q, K)
     fig.add_trace(go.Scatter(x=q[win], y=Kw, fill="tozerox", line=dict(color="#9be7ff"), fillcolor="rgba(155,231,255,0.3)", showlegend=False), 1, 3); fig.add_trace(go.Scatter(x=lnq[win], y=Kw, line=dict(color="#aaa", dash="dot"), showlegend=False), 1, 3)
     fig.add_hline(y=S, line=dict(color="white", width=1), exclude_empty_subplots=False, row=1, col=3)
     g, pr = L["grid"], L["prof"]; fig.add_trace(go.Scatter(x=pr, y=g, fill="tozerox", line=dict(color="#2e9be6"), fillcolor="rgba(46,155,230,0.35)", showlegend=False), 1, 4); fig.add_hline(y=S, line=dict(color="white", width=1), exclude_empty_subplots=False, row=1, col=4)

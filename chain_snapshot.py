@@ -54,13 +54,13 @@ def smile_density(df, F, T):
     ivg = np.where(xg < x.min(), float(sp(x.min())), np.where(xg > x.max(), float(sp(x.max())), sp(np.clip(xg, x.min(), x.max()))))
     ivg = np.clip(ivg, 0.05, 2.0)
     C = np.array([bsp(F, k, T, v, "C") for k, v in zip(Kg, ivg)])
-    q = np.clip(np.gradient(np.gradient(C, Kg), Kg), 0, None); q = q / np.trapz(q, Kg)
+    q = np.clip(np.gradient(np.gradient(C, Kg), Kg), 0, None); q = q / np.trapezoid(q, Kg)
     return Kg, ivg, q, sp, (x.min(), x.max())
 
 def moments(Kg, q, F):
-    m = np.trapz(Kg * q, Kg); sd = np.sqrt(np.trapz((Kg - m) ** 2 * q, Kg)); sk = np.trapz(((Kg - m) / sd) ** 3 * q, Kg)
+    m = np.trapezoid(Kg * q, Kg); sd = np.sqrt(np.trapezoid((Kg - m) ** 2 * q, Kg)); sk = np.trapezoid(((Kg - m) / sd) ** 3 * q, Kg)
     cdf = np.cumsum(q) / np.sum(q); med = float(np.interp(0.5, cdf, Kg)); mode = float(Kg[np.argmax(q)])
-    P = lambda lo, hi: float(np.trapz(q[(Kg >= lo) & (Kg <= hi)], Kg[(Kg >= lo) & (Kg <= hi)]))
+    P = lambda lo, hi: float(np.trapezoid(q[(Kg >= lo) & (Kg <= hi)], Kg[(Kg >= lo) & (Kg <= hi)]))
     return dict(mean=float(m), sd=float(sd), skew=float(sk), median=med, mode=mode, p_up=P(F, 1e9), p_dn50=P(0, F - 50), p_up50=P(F + 50, 1e9), p_dn25=P(0, F - 25), p_up25=P(F + 25, 1e9))
 
 def packages(df, F, T, iv_atm, horizon=10.0, tp=1.0, mults=(0.6, 0.8, 1.0, 1.2, 1.5, 2.0), N=4000, seed=1):
@@ -124,7 +124,7 @@ def dashboard(df, F, spot, T, minutes_to_close):
     a0 = int(np.argmin(np.abs(df.strike - F))); straddle = float(df.c_mid[a0] + df.p_mid[a0])
     Kg, ivg, q, sp, xr = smile_density(df, F, T); mo = moments(Kg, q, F)
     ln_q = np.exp(-0.5 * ((np.log(Kg / F) + 0.5 * iv_atm ** 2 * T) / (iv_atm * np.sqrt(T))) ** 2) / (Kg * iv_atm * np.sqrt(T) * np.sqrt(2 * np.pi))
-    ln_q = ln_q / np.trapz(ln_q, Kg)
+    ln_q = ln_q / np.trapezoid(ln_q, Kg)
     has_oi = "c_oi" in df.columns
     gex = None
     if has_oi:
@@ -181,7 +181,7 @@ def dashboard(df, F, spot, T, minutes_to_close):
     fig.add_hline(y=1.0, line=dict(color="#f5d300", dash="dot"), row=2, col=3)
     if long_h:
         xs = np.arange(10, 105, 10)
-        P = lambda qq, lo, hi: float(np.trapz(qq[(Kg >= lo) & (Kg <= hi)], Kg[(Kg >= lo) & (Kg <= hi)]))
+        P = lambda qq, lo, hi: float(np.trapezoid(qq[(Kg >= lo) & (Kg <= hi)], Kg[(Kg >= lo) & (Kg <= hi)]))
         dn = [P(q, 0, F - x) for x in xs]; up = [P(q, F + x, 1e9) for x in xs]; ldn = [P(ln_q, 0, F - x) for x in xs]; lup = [P(ln_q, F + x, 1e9) for x in xs]
         fig.add_trace(go.Bar(x=[f"-{x}" for x in xs], y=dn, marker_color="#e8472b", name="below"), 3, 1)
         fig.add_trace(go.Bar(x=[f"+{x}" for x in xs], y=up, marker_color="#2e9be6", name="above"), 3, 1)

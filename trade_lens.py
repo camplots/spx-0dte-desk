@@ -63,7 +63,7 @@ def render(df, F, spot, T, iv_atm, Kg, q, res, mults, drifts, title):
                         "EXPECTED $ IF REALISED MOVES ARE k x WHAT THE MARKET PRICES (shape and skew kept; 1.0x = cost of crossing the spread)",
                         "EXPECTED $ IF THE WHOLE DISTRIBUTION SHIFTS BY d POINTS (market centre = 0)"))
     lo, hi = F - 130, F + 130; mk = (Kg >= lo) & (Kg <= hi)
-    fig.add_trace(go.Scatter(x=Kg[mk], y=q[mk] / np.trapz(q, Kg), fill="tozeroy", line=dict(width=0), fillcolor="rgba(120,160,255,0.18)", name="implied density", showlegend=False), 1, 1, secondary_y=True)
+    fig.add_trace(go.Scatter(x=Kg[mk], y=q[mk] / np.trapezoid(q, Kg), fill="tozeroy", line=dict(width=0), fillcolor="rgba(120,160,255,0.18)", name="implied density", showlegend=False), 1, 1, secondary_y=True)
     for r in res[:6]: fig.add_trace(go.Scatter(x=Kg[mk], y=r["P"][mk], mode="lines", name=r["name"]), 1, 1)
     fig.add_vline(x=F, line=dict(color="white", width=1), row=1, col=1); fig.add_hline(y=0, line=dict(color="#888", width=1), row=1, col=1)
     fig.update_yaxes(title_text="P&L $", row=1, col=1, secondary_y=False); fig.update_yaxes(showticklabels=False, secondary_y=True, row=1, col=1)
