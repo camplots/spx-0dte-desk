@@ -85,16 +85,119 @@ def build(csv, minutes, hv, out, history=(), label="frozen Friday-close quotes, 
     fig_l.update_layout(margin=dict(t=90)); build.extra = [fig_e]
     return fig_b, fig_c, fig_l, board, top, dict(F=F, spot=spot, iv_atm=iv_atm, rv_ratio=rv_ratio, g=g, straddle=info["straddle"])
 
-def save(figs, out, png=True):
-    import os; os.makedirs(os.path.dirname(out) or ".", exist_ok=True)
+FONT = "Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif"
+
+def notes_for(has_session):
+    # plain-language reading guide for each section, in the order the figures are drawn
+    return [
+     ("Command board", "Which structures the simple signals agree on, and which strikes stand out.", [
+       "Each row is a trade structure. Five checks vote +1 (supports it), 0 (neutral) or -1 (against): trailing realised vs implied vol, dealer gamma, skew, cost to cross the spread, and displayed size.",
+       "Net is the sum of the five votes. The top two rows are starred. The votes have equal weight and are untested, so a high net means the checks agree with each other, not that the trade has an edge.",
+       "Belief gap is how far realised moves (or, for directional trades, the close) have to differ from what the market prices for the trade to break even. Smaller is easier to believe.",
+       "The right-hand table lists the confluence strikes: where open interest, gamma, implied density and tight quotes all rank high. They are the yellow bands on the chain panels below."]),
+     ("Live engine panels", "Dealer positioning and how it has changed across the snapshots taken.", [
+       "Field: net dealer gamma by strike over time. Red is net short gamma, where dealer hedging tends to add to moves. Blue is net long, where it tends to damp them. Call wall, put wall and gamma flip are drawn as lines.",
+       "Ladder: open interest by strike, calls on the left and puts on the right. Implied density: where the options market says the index is likely to finish. Hedge $ / 1%: the dealer hedging dollars a 1% move would trigger at each price.",
+       "Skew, signal components and realised vs implied vol are measured against the snapshots taken so far. Each needs more than three snapshots to show anything, and they get more reliable the more snapshots there are.",
+       "Aggressor flow needs trade-by-trade prints. The chain snapshots don't include them, so that panel stays empty.",
+       "Dealer gamma signs are an assumption (dealers long calls, short puts), not observed positioning."]),
+     ("Chain dashboard", "What the option chain says about the rest of the session.", [
+       "Implied vol smile: implied vol by strike. A steeper left side means downside protection costs more. The band is the bid/ask range.",
+       "Implied density: the market's implied distribution for where the index finishes, against a lognormal curve at at-the-money vol. Fatter tails or a lean to one side show up as differences between the two.",
+       "Data check: the forward implied by put-call parity at each strike. It should be flat. Jumps point to stale or wide quotes at those strikes.",
+       "Open interest and dealer gamma by strike show where positioning is concentrated. Large bars near the forward matter most.",
+       "Cost to cross: bid-ask spread in index points. The yellow line is 1.0 point, the cost of paying the spread.",
+       "Probability ladder: the chance of finishing beyond each distance from the forward. Bars are the market's own numbers, dotted lines are lognormal. Key levels summarises forward, straddle, density width, walls and gamma flip. Yellow bands mark the confluence strikes."]),
+     ("Trade lens", "What you would have to believe for each defined-risk structure to make money.", [
+       "Payoff at the close: each structure's profit and loss at expiry for one lot, drawn over the market's implied density. Where the density is thick, the payoff matters most.",
+       "Cost and belief table: what each structure costs at the bid/ask and what you have to believe for it to break even.",
+       "Realised-move chart: expected dollars if the day moves k times what the market prices. At 1.0x, the result is the cost of crossing the spread. Moving right shows what a bigger or smaller move is worth.",
+       "Shift chart: expected dollars if the whole distribution moves d points up or down. Where a line crosses zero is the break-even shift.",
+       "All fills are assumed at the bid or ask and held to the close. Nothing here sends orders."]),
+     ("Session: realised vs implied" if has_session else "Session: false-alarm calibration",
+      "Whether the index is moving more or less than the options priced." if has_session else "No session log was supplied, so this section shows the simulated calibration only.", ([
+       "SPX vs the opening move: the index path against the band set by the opening straddle. Leaving the band means the day is moving more than priced.",
+       "Realised vs implied vol: 5-minute and 15-minute realised vol against at-the-money implied vol. Flags only appear where the 15-minute test is significant (|z| of 2 or more).",
+       "Variance pace: the share of the day's priced variance already used up. Above the time elapsed means the day is running hot.",
+       "Hedged straddle P&L: a rough estimate of gamma minus theta, with no vega and no costs.",
+       "Caution: with the index not trading overnight, spot here is the forward implied by the option quotes, so these numbers mostly reflect quote noise. Quotes are about 15 minutes delayed."] if has_session else [
+       "False-alarm table: from simulated data, how often a realised-above-implied flag fires when nothing is wrong, by window and threshold.",
+       "Use it to judge how much weight to give a flag. Flags at low thresholds on short windows are frequent and mean little.",
+       "Provide a session log (--session) to fill the live panels."])),
+     ("Research loop", "How much evidence has been logged, and whether any rule has held up.", [
+       "Sessions logged: 12 sessions to train and 10 out-of-sample, 22 in total.",
+       "Rules: the parameters the paper trader uses and whether they hold up. A rule only counts as validated with 10 or more out-of-sample sessions and a Holm-corrected p-value below 0.1. Everything else is a control.",
+       "Equity, journal and recent trades are simulated fills at the bid/ask. No orders are ever sent.",
+       "Until enough sessions are logged, the paper-trade panels stay empty."]),
+    ]
+
+CSS = """
+:root{color-scheme:dark}
+*{box-sizing:border-box}
+html,body{margin:0;background:#05070d;color:#cfd6e6;font-family:%FONT%;-webkit-text-size-adjust:100%;touch-action:pan-x pan-y}
+.js-plotly-plot .plotly .nsewdrag,.js-plotly-plot .plotly .drag{touch-action:pan-x pan-y !important}
+header.top{padding:22px 16px 6px;max-width:1760px;margin:0 auto}
+header.top h1{margin:0;font-size:26px;font-weight:650;letter-spacing:.2px;color:#fff}
+header.top p{margin:6px 0 0;font-size:14px;color:#8d98b0;line-height:1.5}
+nav{position:sticky;top:0;z-index:5;background:rgba(5,7,13,.92);backdrop-filter:blur(6px);border-bottom:1px solid #1a2236;margin-top:12px}
+nav div{display:flex;gap:6px;overflow-x:auto;max-width:1760px;margin:0 auto;padding:8px 16px;-webkit-overflow-scrolling:touch}
+nav a{flex:0 0 auto;color:#aeb8cf;text-decoration:none;font-size:13px;padding:6px 12px;border:1px solid #1f2a42;border-radius:999px}
+nav a:active,nav a:hover{background:#12192b;color:#fff}
+main{max-width:1760px;margin:0 auto;padding:16px}
+.card{scroll-margin-top:64px;background:#0b0f1a;border:1px solid #1a2236;border-radius:14px;margin:0 0 26px;overflow:hidden}
+.card>.head{padding:18px 20px 4px}
+.card .head .row{display:flex;align-items:center;gap:12px}
+.num{flex:0 0 auto;width:28px;height:28px;border-radius:50%;background:#16213a;color:#9ec1ff;font-size:14px;font-weight:600;display:flex;align-items:center;justify-content:center}
+.card h2{margin:0;font-size:20px;font-weight:650;color:#fff}
+.lead{margin:8px 0 0 40px;font-size:14.5px;color:#9aa6bf;line-height:1.5}
+.plot{overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch;padding:6px 0 0}
+.plotin{min-width:880px}
+details{border-top:1px solid #1a2236;margin-top:6px}
+summary{cursor:pointer;padding:14px 20px;font-size:14px;font-weight:600;color:#9ec1ff;list-style:none}
+summary::-webkit-details-marker{display:none}
+summary::before{content:"+";display:inline-block;width:18px;color:#6f86b6}
+details[open] summary::before{content:"\\2212"}
+details ul{margin:0;padding:0 22px 18px 42px}
+details li{margin:0 0 9px;font-size:14.5px;line-height:1.6;color:#c3cbdd}
+.hint{display:none;margin:0 20px 8px;font-size:12px;color:#6f7b95}
+footer{max-width:1760px;margin:0 auto;padding:4px 16px 36px;font-size:12.5px;color:#6f7b95;line-height:1.6}
+@media (max-width:900px){.hint{display:block}header.top h1{font-size:22px}.card>.head{padding:16px 16px 2px}.lead{margin-left:0}.card h2{font-size:18px}details ul{padding-left:36px}}
+""".replace("%FONT%", FONT)
+
+SCRIPT = """
+document.addEventListener('gesturestart',function(e){e.preventDefault()},{passive:false});
+document.addEventListener('gesturechange',function(e){e.preventDefault()},{passive:false});
+document.addEventListener('touchmove',function(e){if(e.touches&&e.touches.length>1)e.preventDefault()},{passive:false});
+"""
+
+def save(figs, out, png=True, notes=None, subtitle=""):
+    import os, html as H; os.makedirs(os.path.dirname(out) or ".", exist_ok=True)
     if png:
         from PIL import Image
         ims = [Image.open(io.BytesIO(f.to_image(format="png", width=1700, height=f.layout.height, scale=1))) for f in figs]
     for f in figs: f.update_layout(width=None, autosize=True)          # responsive in the browser
-    parts = [f.to_html(full_html=False, include_plotlyjs=(i == 0), config={"responsive": True}) for i, f in enumerate(figs)]
-    open(out + ".html", "w").write("<html><body style='background:#0b0f1a;margin:0'>" + "".join(parts) + "</body></html>")
+    notes = notes or [(f"Section {i + 1}", "", []) for i in range(len(figs))]
+    cards, links = [], []
+    for i, (f, (title, lead, bullets)) in enumerate(zip(figs, notes)):
+        zoomable = any(getattr(t, "type", "") not in ("table", "") for t in f.data)
+        cfg = {"responsive": True, "scrollZoom": False, "doubleClick": False, "displaylogo": False, "displayModeBar": bool(zoomable),
+               "modeBarButtons": [["zoomIn2d", "zoomOut2d", "autoScale2d"]]}                       # zoom only through the buttons
+        body = f.to_html(full_html=False, include_plotlyjs=(i == 0), config=cfg)
+        lis = "".join(f"<li>{H.escape(b)}</li>" for b in bullets)
+        links.append(f'<a href="#s{i}">{H.escape(title.split(":")[0])}</a>')
+        cards.append(f'<section class="card" id="s{i}"><div class="head"><div class="row"><span class="num">{i + 1}</span><h2>{H.escape(title)}</h2></div>'
+                     f'<p class="lead">{H.escape(lead)}</p></div><p class="hint">Swipe sideways inside the panel to see all of it. Use the + and - buttons to zoom.</p>'
+                     f'<div class="plot"><div class="plotin">{body}</div></div>'
+                     + (f'<details open><summary>How to read this</summary><ul>{lis}</ul></details>' if lis else "") + "</section>")
+    page = ('<!doctype html><html lang="en"><head><meta charset="utf-8"><title>SPX 0DTE desk</title>'
+            '<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, minimum-scale=1, user-scalable=no">'
+            f'<style>{CSS}</style></head><body><header class="top"><h1>SPX 0DTE desk</h1><p>{H.escape(subtitle)}</p></header>'
+            f'<nav><div>{"".join(links)}</div></nav><main>{"".join(cards)}</main>'
+            '<footer>Research and visualisation only. No orders are placed. Paper trades are simulated at the bid and ask. Votes and signals are untested and show agreement between simple measures, not edge.</footer>'
+            f'<script>{SCRIPT}</script></body></html>')
+    open(out + ".html", "w", encoding="utf-8").write(page)
     if png:
-        H = sum(i.height for i in ims); canvas = Image.new("RGB", (1700, H), (11, 15, 26)); y = 0
+        H_ = sum(i.height for i in ims); canvas = Image.new("RGB", (1700, H_), (11, 15, 26)); y = 0
         for i in ims: canvas.paste(i, (0, y)); y += i.height
         canvas.save(out + ".png")
 
@@ -108,4 +211,5 @@ if __name__ == "__main__":
     figs.append(rt.render(rt.analyse(rt.load_session(a.session, close=a.close)), "SESSION: realised vs implied", False) if a.session else rt.render_pending(rt.calibration(days=60)))
     figs.append(lw.lab_figure(a.logs, a.lab_dir, a.journal))
     for f in figs[1:]: f.update_layout(height=int(f.layout.height * a.scale), font=dict(size=13))      # taller sections, bigger text; the command board (first figure) is left as is
-    save(figs, a.out, png=not a.no_png)
+    for f in figs: f.update_layout(dragmode=False, font=dict(family=FONT), modebar=dict(bgcolor="rgba(0,0,0,0)", color="#9aa4b8", activecolor="#ffffff"))      # no drag or pinch zoom inside the charts
+    save(figs, a.out, png=not a.no_png, notes=notes_for(bool(a.session)), subtitle=(a.label + " | quotes about 15 minutes delayed") if a.history else a.label)
