@@ -29,13 +29,15 @@ python papertrade.py --summary paper_trades.csv  # summarise the journal
 - Nothing runs on a schedule. You start `live.py` yourself each session.
 - The desk's last section (`lab_view.py`) shows sessions logged against the 22 needed, rule status, the journal and equity curves.
 
-## Auto update on Render
+## Free hosting (Render Static Site)
 
-`autofeed.py` pulls the SPXW 0DTE chain from IB Gateway about every 3 minutes, rebuilds the page and serves it behind a password. It connects read-only and places no orders. Not yet run against a real gateway.
+Build command `pip install -r requirements.txt && python build_static.py`, publish directory `site`. It builds from the newest files in `data/series`, so pushing new snapshots updates the page.
 
-- Gateway: Render Private Service from the image `ghcr.io/gnzsnz/ib-gateway:stable` (`TWS_USERID`, `TWS_PASSWORD`, `TRADING_MODE=live`, `READ_ONLY_API=yes`).
-- App: Render Web Service. Build `pip install -r requirements.txt`, start `python autofeed.py`.
-- App environment: `IB_HOST` (gateway internal hostname), `IB_PORT=4003`, `DESK_PASSWORD`; optional `REFRESH_SECONDS`, `STRIKE_WIDTH`.
+## Auto update (your own computer, free)
+
+`autofeed.py` pulls the SPXW 0DTE chain from a running IB Gateway about every 3 minutes, rebuilds the page and serves it behind a password. It connects read-only and places no orders. Not yet run against a real gateway.
+
+Set `IB_HOST=127.0.0.1`, `IB_PORT=4001` (the Gateway default for live accounts) and `DESK_PASSWORD`, run `python autofeed.py`, then open `http://localhost:10000` (user `desk`).
 
 ## Modules
 

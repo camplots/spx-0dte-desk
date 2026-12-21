@@ -1,6 +1,6 @@
 # autofeed.py -- pulls the SPXW 0DTE chain from IB Gateway, rebuilds the desk page on a timer and serves it.
 #   python autofeed.py        (market data only: connects read-only and never places orders)
-# Env: IB_HOST, IB_PORT (4003 live, 4004 paper with the gnzsnz image), DESK_PASSWORD (required), DESK_USER (desk),
+# Env: IB_HOST, IB_PORT (4001 for a local IB Gateway, live), DESK_PASSWORD (required), DESK_USER (desk),
 #      REFRESH_SECONDS (180), STRIKE_WIDTH (100), PORT (set by Render)
 import base64, glob, hmac, math, os, subprocess, sys, threading, time
 from datetime import datetime, timedelta, timezone
