@@ -8,6 +8,12 @@ def _values(v):
         return np.frombuffer(base64.b64decode(v["bdata"]), dtype=v["dtype"]).tolist()
     return list(v) if isinstance(v, (list, tuple)) else [v]
 
+def _grid(v):                                         # 2-D arrays keep their shape
+    if isinstance(v, dict) and "bdata" in v:
+        a = np.frombuffer(base64.b64decode(v["bdata"]), dtype=v["dtype"])
+        return a.reshape([int(n) for n in str(v["shape"]).split(",")]).tolist()
+    return [_values(row) for row in v]
+
 def _text(s):
     return re.sub(r"<[^>]+>", " ", re.sub(r"<br\s*/?>", " ", str(s if s is not None else ""))).strip()
 
@@ -85,7 +91,8 @@ def _chart(p, layout, inline):
         a["automargin"] = True
         return a
     out = {"xaxis": clean(_axis(x)), "yaxis": clean(_axis(y))}
-    if extra: out["yaxis2"] = {**clean(extra[0]), "overlaying": "y", "side": "right", "showgrid": False}
+    if extra: out["yaxis2"] = {**clean(extra[0]), "overlaying": "y", "side": "right", "showgrid": False,
+                               "showticklabels": layout[extra[0]].get("showticklabels", True)}
     traces = []
     for t in p["traces"]:
         t = copy.deepcopy(t); t["xaxis"] = "x"; t["yaxis"] = names.get(t.get("yaxis", "y"), "y"); t.pop("colorbar", None)
@@ -99,9 +106,27 @@ def _chart(p, layout, inline):
     out["annotations"] = [o for o in (mine(a) for a in inline) if o]
     for k in ("barmode", "paper_bgcolor", "plot_bgcolor"):
         if k in layout: out[k] = layout[k]
-    legend = layout.get("showlegend", True) and sum(bool(t.get("name")) and t.get("showlegend", True) for t in traces) > 1
-    out.update(showlegend=bool(legend), legend=dict(orientation="h", x=0, y=-0.22, font=dict(size=11)), margin=dict(l=44, r=12, t=10, b=40), font=dict(size=11), dragmode=False)
-    return dict(data=traces, layout=out, height=420 if any(t.get("type") == "heatmap" for t in traces) else 320)
+    named = sum(bool(t.get("name")) and t.get("showlegend", True) for t in traces)
+    legend = layout.get("showlegend", True) and named > 1
+    if any(t.get("name") == "call spread" for t in traces):          # side by side: overlaid bars hid the calls behind the puts
+        out["barmode"] = "group"; legend = True
+    out.update(showlegend=bool(legend), legend=dict(orientation="h", x=0, y=-0.22, font=dict(size=11)), margin=dict(l=44, r=12, t=36, b=40), font=dict(size=11), dragmode=False)     # t: keep the zoom buttons off the data
+    height = 346
+    flat = [t for t in traces if t.get("type") == "bar" and t.get("orientation") == "h"]
+    cats = {str(v) for t in flat for v in _values(t.get("y", []))}
+    if len(cats) > 20: height = 480                                   # one readable bar per strike
+    if len(cats) == 1: height = 170
+    if legend: height += 22 * named                                   # the legend wraps below; give it its own room
+    for t in traces:
+        if t.get("type") != "heatmap": continue
+        if "text" not in t: height = 446; continue
+        # A labelled grid (structures x scenarios): turn it on its side so every cell is wide enough to read on a phone.
+        rows, cols = _values(t["y"]), _values(t["x"])
+        t["z"] = [list(c) for c in zip(*_grid(t["z"]))]; t["text"] = [list(c) for c in zip(*_grid(t["text"]))]
+        t["x"], t["y"] = rows, cols; t["textfont"] = dict(size=10); t["hovertemplate"] = "%{x}<br>%{y}<br>%{z:+.0f} $<extra></extra>"
+        out["xaxis"] = dict(tickangle=-60, automargin=True); out["yaxis"] = dict(autorange="reversed", automargin=True)
+        height = 24 * len(cols) + 190
+    return dict(data=traces, layout=out, height=height)
 
 def section(fig_json, index):
     # -> (html for one card body, list of [element id, data, layout] charts to draw)

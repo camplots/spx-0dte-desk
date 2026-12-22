@@ -161,7 +161,8 @@ def dashboard(df, F, spot, T, minutes_to_close):
     fig.add_vline(x=F, line=dict(color="white", width=1), row=1, col=2); fig.update_xaxes(range=[F - 130, F + 130], row=1, col=2)
     fig.add_trace(go.Scatter(x=df.strike, y=df.parity_fwd, mode="markers", marker=dict(size=5, color="#ffb347"), name="parity fwd"), 1, 3)
     fig.add_hline(y=F, line=dict(color="white", width=1), row=1, col=3); fig.add_hline(y=spot, line=dict(color="#888", dash="dot"), row=1, col=3)
-    fig.update_yaxes(range=[F - 5, F + 6], row=1, col=3); fig.update_xaxes(range=[F - 170, F + 110], row=1, col=3)
+    lo_f, hi_f = min(df.parity_fwd.min(), F - 0.5), max(df.parity_fwd.max(), F + 0.5)      # fit the data; still show any bad strike
+    fig.update_yaxes(range=[lo_f - 0.25, hi_f + 0.25], row=1, col=3); fig.update_xaxes(range=[df.strike.min() - 5, df.strike.max() + 5], row=1, col=3)
     w = df[np.abs(df.strike - F) <= 110]
     if has_oi:
         fig.add_trace(go.Bar(x=-w.c_oi, y=w.strike, orientation="h", marker_color="#2e9be6", hovertemplate="K %{y:.0f}<br>call OI %{customdata:,.0f}<extra></extra>", customdata=w.c_oi), 2, 1)
@@ -187,7 +188,7 @@ def dashboard(df, F, spot, T, minutes_to_close):
         fig.add_trace(go.Bar(x=[f"+{x}" for x in xs], y=up, marker_color="#2e9be6", name="above"), 3, 1)
         fig.add_trace(go.Scatter(x=[f"-{x}" for x in xs], y=ldn, mode="lines+markers", line=dict(color="#aaa", dash="dot")), 3, 1)
         fig.add_trace(go.Scatter(x=[f"+{x}" for x in xs], y=lup, mode="lines+markers", line=dict(color="#aaa", dash="dot")), 3, 1)
-        fig.update_yaxes(tickformat=".0%", row=3, col=1); fig.update_xaxes(title_text="distance from forward (points); dotted = lognormal at ATM vol", row=3, col=1, categoryorder="array", categoryarray=[f"-{x}" for x in xs[::-1]] + [f"+{x}" for x in xs])
+        fig.update_yaxes(tickformat=".0%", row=3, col=1); fig.update_xaxes(title_text="points from forward<br>dotted = lognormal at ATM vol", row=3, col=1, categoryorder="array", categoryarray=[f"-{x}" for x in xs[::-1]] + [f"+{x}" for x in xs])
         lv = [("Forward (parity)", f"{F:.1f}"), ("Index close", f"{spot:.1f}"), ("ATM straddle", f"{straddle:.1f} pts (±{straddle / F:.2%})"),
               ("Density 1-sd", f"±{mo['sd']:.0f} pts"), ("Density median / mode", f"{mo['median']:.0f} / {mo['mode']:.0f}")]
         if has_oi:
