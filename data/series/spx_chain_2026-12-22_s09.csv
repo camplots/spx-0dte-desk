@@ -1,33 +1,33 @@
 strike,c_bid,c_bid_sz,c_ask,c_ask_sz,c_oi,p_bid,p_bid_sz,p_ask,p_ask_sz,p_oi,spot_img,img,clock,flag,t
-7200,112.00,24,119.20,24,456,0.10,519,0.15,729,2786,7313.9,broker app screenshots,live session; quotes as shown on screen; OI carried from s08,,2026-12-22 13:55:00
-7205,106.50,24,113.60,24,151,0.10,575,0.15,714,182,7313.9,broker app screenshots,live session; quotes as shown on screen; OI carried from s08,,2026-12-22 13:55:00
-7210,102.00,24,109.20,24,255,0.10,766,0.15,700,3762,7313.9,broker app screenshots,live session; quotes as shown on screen; OI carried from s08,,2026-12-22 13:55:00
-7215,97.00,24,104.10,1,215,0.10,853,0.15,546,78,7313.9,broker app screenshots,live session; quotes as shown on screen; OI carried from s08,,2026-12-22 13:55:00
-7220,94.40,4,95.50,4,187,0.10,946,0.15,475,385,7313.9,broker app screenshots,live session; quotes as shown on screen; OI carried from s08,,2026-12-22 13:55:00
-7225,89.30,4,90.30,4,1323,0.10,957,0.15,299,321,7313.9,broker app screenshots,live session; quotes as shown on screen; OI carried from s08,,2026-12-22 13:55:00
-7230,84.30,4,85.30,4,202,0.10,862,0.15,82,1009,7313.9,broker app screenshots,live session; quotes as shown on screen; OI carried from s08,,2026-12-22 13:55:00
-7235,79.50,7,80.50,4,234,0.10,770,0.15,12,143,7313.9,broker app screenshots,live session; quotes as shown on screen; OI carried from s08,,2026-12-22 13:55:00
-7240,74.30,4,75.40,7,241,0.15,337,0.20,569,125,7313.9,broker app screenshots,live session; quotes as shown on screen; OI carried from s08,,2026-12-22 13:55:00
-7245,69.10,4,70.20,4,163,0.15,729,0.20,337,105,7313.9,broker app screenshots,live session; quotes as shown on screen; OI carried from s08,,2026-12-22 13:55:00
-7250,64.30,7,65.40,7,614,0.20,96,0.25,642,893,7313.9,broker app screenshots,live session; quotes as shown on screen; OI carried from s08,,2026-12-22 13:55:00
-7255,59.10,7,60.10,4,225,0.20,619,0.25,435,121,7313.9,broker app screenshots,live session; quotes as shown on screen; OI carried from s08,,2026-12-22 13:55:00
-7260,54.80,11,55.80,9,298,0.25,230,0.30,558,1998,7313.9,broker app screenshots,live session; quotes as shown on screen; OI carried from s08,,2026-12-22 13:55:00
-7265,49.20,12,50.30,10,340,0.30,52,0.35,623,208,7313.9,broker app screenshots,live session; quotes as shown on screen; OI carried from s08,,2026-12-22 13:55:00
-7270,44.30,5,45.40,10,294,0.35,98,0.40,654,179,7313.9,broker app screenshots,live session; quotes as shown on screen; OI carried from s08,,2026-12-22 13:55:00
-7275,39.60,6,40.60,10,832,0.40,220,0.45,461,1016,7313.9,broker app screenshots,live session; quotes as shown on screen; OI carried from s08,,2026-12-22 13:55:00
-7285,29.90,29,30.30,26,351,0.60,281,0.65,20,115,7313.9,broker app screenshots,live session; quotes as shown on screen; OI carried from s08,,2026-12-22 13:55:00
-7290,25.30,11,25.70,27,315,0.80,198,0.85,204,138,7313.9,broker app screenshots,live session; quotes as shown on screen; OI carried from s08,,2026-12-22 13:55:00
-7295,20.40,35,20.80,22,413,1.10,158,1.15,130,96,7313.9,broker app screenshots,live session; quotes as shown on screen; OI carried from s08,,2026-12-22 13:55:00
-7300,16.10,33,16.40,14,1067,1.60,135,1.65,152,1252,7313.9,broker app screenshots,live session; quotes as shown on screen; OI carried from s08,,2026-12-22 13:55:00
-7305,12.00,41,12.20,8,424,2.40,163,2.50,139,139,7313.9,broker app screenshots,live session; quotes as shown on screen; OI carried from s08,,2026-12-22 13:55:00
-7310,8.40,57,8.60,37,435,3.80,162,3.90,88,94,7313.9,broker app screenshots,live session; quotes as shown on screen; OI carried from s08,,2026-12-22 13:55:00
-7315,5.60,64,5.70,121,362,6.00,10,6.10,109,47,7313.9,broker app screenshots,live session; quotes as shown on screen; OI carried from s08,,2026-12-22 13:55:00
-7320,3.50,152,3.70,185,423,8.90,9,9.00,12,45,7313.9,broker app screenshots,live session; quotes as shown on screen; OI carried from s08,,2026-12-22 13:55:00
-7325,2.30,207,2.40,120,694,12.30,41,12.50,3,116,7313.9,broker app screenshots,live session; quotes as shown on screen; OI carried from s08,,2026-12-22 13:55:00
-7330,1.50,141,1.55,117,365,16.50,14,16.70,14,226,7313.9,broker app screenshots,live session; quotes as shown on screen; OI carried from s08,,2026-12-22 13:55:00
-7335,1.00,188,1.05,258,360,21.00,14,21.20,14,37,7313.9,broker app screenshots,live session; quotes as shown on screen; OI carried from s08,,2026-12-22 13:55:00
-7340,0.70,363,0.75,140,464,25.70,14,25.90,14,80,7313.9,broker app screenshots,live session; quotes as shown on screen; OI carried from s08,,2026-12-22 13:55:00
-7345,0.50,144,0.55,313,276,30.40,20,30.80,20,14,7313.9,broker app screenshots,live session; quotes as shown on screen; OI carried from s08,,2026-12-22 13:55:00
-7350,0.35,399,0.40,184,1271,35.30,3,35.70,35,101,7313.9,broker app screenshots,live session; quotes as shown on screen; OI carried from s08,,2026-12-22 13:55:00
-7355,0.25,765,0.30,14,428,40.30,12,41.30,12,24,7313.9,broker app screenshots,live session; quotes as shown on screen; OI carried from s08,,2026-12-22 13:55:00
-7360,0.20,889,0.25,184,452,45.30,11,46.30,11,113,7313.9,broker app screenshots,live session; quotes as shown on screen; OI carried from s08,,2026-12-22 13:55:00
+7200,112.00,24,119.20,24,456,0.10,519,0.15,729,2786,7313.9,broker app screenshots,live session; quotes as shown on screen; open interest as in this expiry's earlier snapshots,,2026-12-22 18:55:00
+7205,106.50,24,113.60,24,151,0.10,575,0.15,714,182,7313.9,broker app screenshots,live session; quotes as shown on screen; open interest as in this expiry's earlier snapshots,,2026-12-22 18:55:00
+7210,102.00,24,109.20,24,255,0.10,766,0.15,700,3762,7313.9,broker app screenshots,live session; quotes as shown on screen; open interest as in this expiry's earlier snapshots,,2026-12-22 18:55:00
+7215,97.00,24,104.10,1,215,0.10,853,0.15,546,78,7313.9,broker app screenshots,live session; quotes as shown on screen; open interest as in this expiry's earlier snapshots,,2026-12-22 18:55:00
+7220,94.40,4,95.50,4,187,0.10,946,0.15,475,385,7313.9,broker app screenshots,live session; quotes as shown on screen; open interest as in this expiry's earlier snapshots,,2026-12-22 18:55:00
+7225,89.30,4,90.30,4,1323,0.10,957,0.15,299,321,7313.9,broker app screenshots,live session; quotes as shown on screen; open interest as in this expiry's earlier snapshots,,2026-12-22 18:55:00
+7230,84.30,4,85.30,4,202,0.10,862,0.15,82,1009,7313.9,broker app screenshots,live session; quotes as shown on screen; open interest as in this expiry's earlier snapshots,,2026-12-22 18:55:00
+7235,79.50,7,80.50,4,234,0.10,770,0.15,12,143,7313.9,broker app screenshots,live session; quotes as shown on screen; open interest as in this expiry's earlier snapshots,,2026-12-22 18:55:00
+7240,74.30,4,75.40,7,241,0.15,337,0.20,569,125,7313.9,broker app screenshots,live session; quotes as shown on screen; open interest as in this expiry's earlier snapshots,,2026-12-22 18:55:00
+7245,69.10,4,70.20,4,163,0.15,729,0.20,337,105,7313.9,broker app screenshots,live session; quotes as shown on screen; open interest as in this expiry's earlier snapshots,,2026-12-22 18:55:00
+7250,64.30,7,65.40,7,614,0.20,96,0.25,642,893,7313.9,broker app screenshots,live session; quotes as shown on screen; open interest as in this expiry's earlier snapshots,,2026-12-22 18:55:00
+7255,59.10,7,60.10,4,225,0.20,619,0.25,435,121,7313.9,broker app screenshots,live session; quotes as shown on screen; open interest as in this expiry's earlier snapshots,,2026-12-22 18:55:00
+7260,54.80,11,55.80,9,298,0.25,230,0.30,558,1998,7313.9,broker app screenshots,live session; quotes as shown on screen; open interest as in this expiry's earlier snapshots,,2026-12-22 18:55:00
+7265,49.20,12,50.30,10,340,0.30,52,0.35,623,208,7313.9,broker app screenshots,live session; quotes as shown on screen; open interest as in this expiry's earlier snapshots,,2026-12-22 18:55:00
+7270,44.30,5,45.40,10,294,0.35,98,0.40,654,179,7313.9,broker app screenshots,live session; quotes as shown on screen; open interest as in this expiry's earlier snapshots,,2026-12-22 18:55:00
+7275,39.60,6,40.60,10,832,0.40,220,0.45,461,1016,7313.9,broker app screenshots,live session; quotes as shown on screen; open interest as in this expiry's earlier snapshots,,2026-12-22 18:55:00
+7285,29.90,29,30.30,26,351,0.60,281,0.65,20,115,7313.9,broker app screenshots,live session; quotes as shown on screen; open interest as in this expiry's earlier snapshots,,2026-12-22 18:55:00
+7290,25.30,11,25.70,27,315,0.80,198,0.85,204,138,7313.9,broker app screenshots,live session; quotes as shown on screen; open interest as in this expiry's earlier snapshots,,2026-12-22 18:55:00
+7295,20.40,35,20.80,22,413,1.10,158,1.15,130,96,7313.9,broker app screenshots,live session; quotes as shown on screen; open interest as in this expiry's earlier snapshots,,2026-12-22 18:55:00
+7300,16.10,33,16.40,14,1067,1.60,135,1.65,152,1252,7313.9,broker app screenshots,live session; quotes as shown on screen; open interest as in this expiry's earlier snapshots,,2026-12-22 18:55:00
+7305,12.00,41,12.20,8,424,2.40,163,2.50,139,139,7313.9,broker app screenshots,live session; quotes as shown on screen; open interest as in this expiry's earlier snapshots,,2026-12-22 18:55:00
+7310,8.40,57,8.60,37,435,3.80,162,3.90,88,94,7313.9,broker app screenshots,live session; quotes as shown on screen; open interest as in this expiry's earlier snapshots,,2026-12-22 18:55:00
+7315,5.60,64,5.70,121,362,6.00,10,6.10,109,47,7313.9,broker app screenshots,live session; quotes as shown on screen; open interest as in this expiry's earlier snapshots,,2026-12-22 18:55:00
+7320,3.50,152,3.70,185,423,8.90,9,9.00,12,45,7313.9,broker app screenshots,live session; quotes as shown on screen; open interest as in this expiry's earlier snapshots,,2026-12-22 18:55:00
+7325,2.30,207,2.40,120,694,12.30,41,12.50,3,116,7313.9,broker app screenshots,live session; quotes as shown on screen; open interest as in this expiry's earlier snapshots,,2026-12-22 18:55:00
+7330,1.50,141,1.55,117,365,16.50,14,16.70,14,226,7313.9,broker app screenshots,live session; quotes as shown on screen; open interest as in this expiry's earlier snapshots,,2026-12-22 18:55:00
+7335,1.00,188,1.05,258,360,21.00,14,21.20,14,37,7313.9,broker app screenshots,live session; quotes as shown on screen; open interest as in this expiry's earlier snapshots,,2026-12-22 18:55:00
+7340,0.70,363,0.75,140,464,25.70,14,25.90,14,80,7313.9,broker app screenshots,live session; quotes as shown on screen; open interest as in this expiry's earlier snapshots,,2026-12-22 18:55:00
+7345,0.50,144,0.55,313,276,30.40,20,30.80,20,14,7313.9,broker app screenshots,live session; quotes as shown on screen; open interest as in this expiry's earlier snapshots,,2026-12-22 18:55:00
+7350,0.35,399,0.40,184,1271,35.30,3,35.70,35,101,7313.9,broker app screenshots,live session; quotes as shown on screen; open interest as in this expiry's earlier snapshots,,2026-12-22 18:55:00
+7355,0.25,765,0.30,14,428,40.30,12,41.30,12,24,7313.9,broker app screenshots,live session; quotes as shown on screen; open interest as in this expiry's earlier snapshots,,2026-12-22 18:55:00
+7360,0.20,889,0.25,184,452,45.30,11,46.30,11,113,7313.9,broker app screenshots,live session; quotes as shown on screen; open interest as in this expiry's earlier snapshots,,2026-12-22 18:55:00
