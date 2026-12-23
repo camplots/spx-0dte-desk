@@ -22,6 +22,16 @@ services:
       IB_PORT: "4004"
       DESK_PASSWORD: ${DESK_PASSWORD}
       PORT: "10000"
+    volumes:
+      - live_data:/app/data/live
+      - page:/app/public
+  archive:
+    image: alpine:3
+    restart: always
+    command: sh -c 'cd /live; while true; do find . -name "*.csv" | while read f; do [ -e "/archive/$$f" ] || { mkdir -p "/archive/$${f%/*}"; cp "$$f" "/archive/$$f"; }; done; sleep 60; done'
+    volumes:
+      - live_data:/live:ro
+      - ./archive:/archive
   https:
     image: caddy:2
     restart: always
@@ -34,3 +44,5 @@ services:
       - caddy_data:/data
 volumes:
   caddy_data:
+  live_data:
+  page:
