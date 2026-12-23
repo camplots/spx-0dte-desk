@@ -7,3 +7,7 @@ Problem: user's SPX 0DTE desk (Python static page, Render https://spx-desk-free.
 ## Backlog
 - P0: user deploys Blueprint on Render with paper credentials, enables market-data sharing, first live check
 - P1: session (realised vs implied) section in autofeed page; health endpoint
+## Deployed Dec 23 2026 (Hetzner)
+- Server spx-desk (id 182511366, cx23, nbg1) at http://91.99.168.239/ (user desk, password = DESK_PASSWORD secret). Code at /opt/spx-desk, docker compose, restart always. SSH key /root/.ssh/hz (Hetzner key spx-desk-deploy).
+- First live publish 09:31 ET: 40 strikes, level 7319, quotes delayed (paper market-data sharing / subscriptions to check)
+- Existing app code unchanged per user request; only deploy files added
