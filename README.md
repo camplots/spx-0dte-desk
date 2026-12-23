@@ -39,14 +39,6 @@ Build command `pip install -r requirements.txt && python build_static.py`, publi
 
 Set `IB_HOST=127.0.0.1`, `IB_PORT=4001` (the Gateway default for live accounts) and `DESK_PASSWORD`, run `python autofeed.py`, then open `http://localhost:10000` (user `desk`).
 
-## Always-on (no laptop needed)
-
-The gateway runs headless in Docker (`ghcr.io/gnzsnz/ib-gateway`, auto-login and a daily restart) next to `autofeed.py`. It logs in with your IBKR **paper** username: paper logins need no phone approval, and get your live market data once you tick "share market data with paper account" in Client Portal (Settings > Paper Trading Account). Read-only API, no orders.
-
-- Render: New > Blueprint > this repo (`render.yaml`). Enter `TWS_USERID`, `TWS_PASSWORD` (paper login) and `DESK_PASSWORD`. Gateway is a private service on the Standard plan (it needs 2 GB), the page is a Starter web service; free plans sleep and would stop the feed.
-- Any VPS with Docker: copy `.env.example` to `.env`, fill it in, `docker compose up -d`, open `http://<server>/` (user `desk`).
-- IBKR sends data to one session per user: while you are logged in to the live account elsewhere (TWS or the mobile app), the paper session can lose its quotes.
-
 ## Modules
 
 | File | Role |
