@@ -1,0 +1,31 @@
+{
+  "summary": "Tested the login gate against https://91-99-168-239.sslip.io/ in the browser (mobile 390x844 and desktop 1920x1080) and with curl. All 5 requested checks pass. 1) Visiting / gives 303 -> /login and shows a visible password field and an 'Open desk' button; no WWW-Authenticate header and no browser dialog. 2) A wrong password shows 'Wrong password' (desk-login-error) and stays on /login. 3) The correct password (from env DESK_PASSWORD, never printed) gives 303 -> / and sets the desk_session cookie (HttpOnly, Secure, SameSite=Lax, 30 days). The page title is 'SPX 0DTE desk', the text 'SPXW 23 Dec 2026' is present, and 18 Plotly charts render (about 5 MB, loads in about 1.4s). 4) Reloading keeps the session. The page's own auto-refresh (meta refresh every 120s) was watched for 135s on mobile: it reloaded / and stayed on the desk. 5) http:// gives 308 -> https://.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Login page", "issues": ["Minor: no <label> for the password field (only a placeholder), which is weaker for screen readers. Otherwise contrast and centring are fine on both viewports."]}
+    ]
+  },
+  "test_report_links": [],
+  "action_items": [
+    "Optional: GET /login when already logged in could redirect to / instead of showing the form again",
+    "Optional: add a /logout that clears the cookie. The token is derived only from the password, so the only way to end a session is to change DESK_PASSWORD",
+    "Optional: the 1s sleep on a wrong password runs per thread under ThreadingHTTPServer, so parallel brute-force attempts are not throttled. Consider a per-IP or global attempt limit"
+  ],
+  "critical_code_review_comments": [
+    "login_gate.py: the session token is static (an HMAC of the password). It cannot be revoked per device and there is no logout.",
+    "login_gate.py: a non-numeric Content-Length or a non-UTF-8 body in POST raises an unhandled exception (the connection drops). Low risk.",
+    "login_gate.py: only GET and HEAD are proxied. Fine for the current static desk page, but any future POST from the desk would get a 404.",
+    "login_gate.py: HTTPError responses from upstream are always relabelled text/plain. Acceptable here."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "100%"},
+  "test_credentials": "Desk password read from env DESK_PASSWORD (11 chars, not logged). /app/memory/test_credentials.md is accurate.",
+  "seed_data_creation": "None. No files or server changes; temporary curl cookie files deleted.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "External desk at https://91-99-168-239.sslip.io/ (Caddy -> login_gate.py:8080 -> desk:10000). Login form testids: desk-password-input, desk-login-button, desk-login-error. Desk page has <meta http-equiv=refresh content=120> and 18 .js-plotly-plot charts. Edge checks done: bogus cookie -> 303 /login; POST /x -> 404; empty password -> form again; authed /nope -> upstream 404.",
+  "rca of the issue": "Customer case reproduced in reverse: Basic auth relied on the browser's native prompt, which some mobile browsers or in-app webviews do not show. The new HTML form plus cookie gate removes the need for the browser prompt: no WWW-Authenticate is sent to the client, and the gate adds Basic auth upstream itself. Verified working on a mobile viewport."
+}

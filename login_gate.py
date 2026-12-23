@@ -1,15 +1,16 @@
 # login_gate.py -- password page in front of autofeed.py for browsers that never show the Basic-auth box. Env: DESK_PASSWORD, DESK_USER (desk), DESK_UPSTREAM, GATE_PORT (8080)
-import base64, hashlib, hmac, os, time, urllib.error, urllib.parse, urllib.request
+import base64, hashlib, hmac, os, threading, time, urllib.error, urllib.parse, urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 PW = os.environ["DESK_PASSWORD"]; USER = os.getenv("DESK_USER", "desk"); UP = os.environ["DESK_UPSTREAM"]
 TOKEN = hmac.new(hashlib.sha256(PW.encode()).digest(), b"desk-session", hashlib.sha256).hexdigest()
+SLOW = threading.Lock()
 BASIC = "Basic " + base64.b64encode(f"{USER}:{PW}".encode()).decode()
 FORM = """<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SPX 0DTE desk</title>
 <style>body{{font-family:system-ui,sans-serif;background:#0d1117;color:#e6edf3;display:grid;place-items:center;min-height:90vh;margin:0}}
 form{{display:grid;gap:12px;width:min(320px,90vw)}}input,button{{font-size:18px;padding:12px;border-radius:8px;border:1px solid #30363d;background:#161b22;color:#e6edf3}}
 button{{background:#238636;border:0}}p{{color:#f85149;margin:0}}</style>
-<form method="post" action="/login"><h2>SPX 0DTE desk</h2>{err}<input type="password" name="password" placeholder="Desk password" autofocus data-testid="desk-password-input">
+<form method="post" action="/login"><h2>SPX 0DTE desk</h2>{err}<label for="pw">Desk password</label><input id="pw" type="password" name="password" placeholder="Desk password" autofocus data-testid="desk-password-input">
 <button type="submit" data-testid="desk-login-button">Open desk</button></form>"""
 
 class Gate(BaseHTTPRequestHandler):
@@ -42,10 +43,13 @@ class Gate(BaseHTTPRequestHandler):
 
     def do_POST(self):
         if not self.path.startswith("/login"): return self._send(404)
-        data = urllib.parse.parse_qs(self.rfile.read(int(self.headers.get("Content-Length", 0) or 0)).decode())
+        try: data = urllib.parse.parse_qs(self.rfile.read(min(int(self.headers.get("Content-Length") or 0), 4096)).decode())
+        except ValueError: return self._send(400)
         if hmac.compare_digest(data.get("password", [""])[0].encode(), PW.encode()):
             return self._send(303, headers=[("Location", "/"), ("Set-Cookie", f"desk_session={TOKEN}; Path=/; Max-Age=2592000; HttpOnly; Secure; SameSite=Lax")])
-        time.sleep(1); self._form('<p data-testid="desk-login-error">Wrong password</p>')
+        
+        with SLOW: time.sleep(2)
+        self._form('<p data-testid="desk-login-error">Wrong password</p>')
 
 if __name__ == "__main__":
     ThreadingHTTPServer(("0.0.0.0", int(os.getenv("GATE_PORT", "8080"))), Gate).serve_forever()

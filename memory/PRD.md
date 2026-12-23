@@ -13,3 +13,4 @@ Problem: user's SPX 0DTE desk (Python static page, Render https://spx-desk-free.
 - Existing app code unchanged per user request; only deploy files added
 - Dec 23: HTTPS via Caddy (sslip.io). Blocker seen 09:40 ET: IBKR error 10197 competing live session -> no data while live account logged in elsewhere
 - Dec 23: daily archive: live_data + page volumes (survive restarts), archive container copies every snapshot to /opt/spx-desk/archive/<expiry>/ (beats autofeed's 40-file prune). Research logs (logs/*.csv for autolab) not yet built from archive.
+- Dec 23: login_gate.py (HTML password form + 30-day cookie) in front of desk, because phone browsers did not show the Basic-auth box. Caddy -> login:8080 -> desk:10000. Tested by testing agent (iteration_1, all pass).
