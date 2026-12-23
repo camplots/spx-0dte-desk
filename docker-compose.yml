@@ -1,5 +1,5 @@
 # Always-on desk on any small server: docker compose up -d
-# Fill in .env first (copy .env.example). Only the desk page is exposed; the gateway stays on the internal network.
+# Fill in .env first (copy .env.example). DESK_DOMAIN gets an automatic https certificate; the gateway stays on the internal network.
 services:
   ib-gateway:
     image: ghcr.io/gnzsnz/ib-gateway:stable
@@ -22,5 +22,15 @@ services:
       IB_PORT: "4004"
       DESK_PASSWORD: ${DESK_PASSWORD}
       PORT: "10000"
+  https:
+    image: caddy:2
+    restart: always
+    depends_on: [desk]
+    command: caddy reverse-proxy --from ${DESK_DOMAIN} --to desk:10000
     ports:
-      - "80:10000"
+      - "80:80"
+      - "443:443"
+    volumes:
+      - caddy_data:/data
+volumes:
+  caddy_data:
