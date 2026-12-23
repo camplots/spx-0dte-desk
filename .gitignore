@@ -2,3 +2,10 @@ public/
 data/live/
 __pycache__/
 site/
+.env
+.env.*
+*.env
+credentials.json
+*.pem
+*.key
+.credentials
