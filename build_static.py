@@ -1,11 +1,28 @@
 # build_static.py -- builds the page for a free static host from the newest snapshot set in data/series.
 #   python build_static.py          # writes site/index.html
+# Each snapshot is priced over its own time to 16:00 New York on the expiry date (from its t column, UTC).
+# The session section (realised vs implied) is built from those same snapshots: t, spot, ATM implied vol.
 import glob, os, re, subprocess, sys
-from datetime import datetime
+import numpy as np, pandas as pd
+import chain_snapshot as cs
 
 files = sorted(glob.glob("data/series/spx_chain_*_s*.csv"))
 expiry = re.search(r"spx_chain_(\d{4}-\d{2}-\d{2})_", os.path.basename(files[-1])).group(1)
 day = f"data/series/spx_chain_{expiry}_s*.csv"
-latest = sorted(glob.glob(day))[-1]
-label = f"SPXW {datetime.strptime(expiry, '%Y-%m-%d'):%d %b %Y} expiry | fixed snapshot, quotes about 15 minutes delayed"
-subprocess.run([sys.executable, "desk.py", latest, "--history", day, "--minutes", "2085.7", "--label", label, "--no-png", "--out", "site/index"], check=True)
+snaps = sorted(glob.glob(day)); latest = snaps[-1]
+close_utc = pd.Timestamp(f"{expiry} 16:00").tz_localize("America/New_York").tz_convert("UTC").tz_localize(None)
+
+rows = []
+for p in snaps:
+    t = pd.Timestamp(pd.read_csv(p, usecols=["t"]).t.iloc[0])
+    m = max((close_utc - t).total_seconds() / 60.0, 1.0)
+    df, F, spot, T = cs.load(p, m)
+    rows.append((t.strftime("%Y-%m-%d %H:%M:%S"), spot, float(np.interp(F, df.strike, df.iv_mid.interpolate().bfill().ffill()))))
+os.makedirs("build", exist_ok=True)
+pd.DataFrame(rows, columns=["t", "spot", "atm_iv"]).to_csv("build/session.csv", index=False)
+
+last = pd.Timestamp(rows[-1][0])
+label = f"SPXW {pd.Timestamp(expiry):%d %b %Y} expiry | {len(snaps)} snapshots, latest {last:%d %b %H:%M} UTC, quotes about 15 minutes delayed"
+cmd = [sys.executable, "desk.py", latest, "--history", day, "--expiry", expiry, "--label", label, "--no-png", "--out", "site/index"]
+if len(rows) >= 2: cmd += ["--session", "build/session.csv", "--close", close_utc.strftime("%Y-%m-%d %H:%M")]
+subprocess.run(cmd, check=True)

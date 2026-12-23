@@ -75,6 +75,7 @@ def panels(fig):
     for p in items:
         if p["kind"] == "indicator" and not p["title"]: p["title"] = _text(p["traces"][0].get("title", {}).get("text"))
     items = [p for p in items if p["traces"] or p["notes"] or p["title"]]
+    items = [p for p in items if not any("no trade prints yet" in n for n in p["notes"])]      # a panel that only says it has no data is left out
     items.sort(key=lambda p: (-round(p["ydom"][1], 2), p["xdom"][0]))
     for p in items:
         if p["kind"] == "chart": p["spec"] = _chart(p, layout, [a for i, a in enumerate(notes_) if i not in used])

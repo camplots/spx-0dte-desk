@@ -35,22 +35,30 @@ def votes(df, res, rv_ratio, gex_total, F):
 def engine_from_chain(df, spot, minutes, t=None, history=()):
     # run the live engine on the chain(s): earlier snapshots first (history = [(chain, spot, time)]), then this one, so the time-based panels have something to show
     import spx0dte_field as sf
-    sf.minutes_to_close = lambda tt: minutes
+    cur = [minutes]; sf.minutes_to_close = lambda tt: cur[0]      # each snapshot is priced over its own time to the close
     eng = sf.Engine(mode="convention")
-    def snap(d, sp, tt):
+    def snap(d, sp, tt, mm):
+        cur[0] = mm
         k = d.strike.values.astype(float); nn = np.full(len(k), np.nan); z = np.zeros(len(k))
         c_ = dict(bid=d.c_bid.values, ask=d.c_ask.values, last=nn.copy(), vol=z.copy(), oi=d.c_oi.values, iv=d.c_iv_mid.values)
         p_ = dict(bid=d.p_bid.values, ask=d.p_ask.values, last=nn.copy(), vol=z.copy(), oi=d.p_oi.values, iv=d.p_iv_mid.values)
         eng.update(sf.Snapshot(tt or datetime(2026, 12, 21, 9, 31), float(sp), k, c_, p_, None))
-    for hd, hs, ht in history: snap(hd, hs, ht)
-    snap(df, spot, t); return eng
+    for hd, hs, ht, *hm in history: snap(hd, hs, ht, hm[0] if hm else minutes)
+    snap(df, spot, t, minutes); return eng
 
 def _t_et(d):
     # quote time from the optional "t" column (UTC) as a naive New York time, which is what the engine panels expect
     return pd.Timestamp(d.t.iloc[0]).tz_localize("UTC").tz_convert("America/New_York").tz_localize(None).to_pydatetime() if "t" in d.columns else None
 
-def build(csv, minutes, hv, out, history=(), label="frozen Friday-close quotes, Monday expiry"):
+def _mins(path, default, expiry):
+    # minutes from the snapshot's own time (t column, UTC) to 16:00 New York on the expiry date; without --expiry the fixed horizon is used
+    if not expiry: return default
+    t = pd.Timestamp(pd.read_csv(path, usecols=["t"]).t.iloc[0]).tz_localize("UTC")
+    return max((pd.Timestamp(f"{expiry} 16:00").tz_localize("America/New_York") - t).total_seconds() / 60.0, 1.0)
+
+def build(csv, minutes, hv, out, history=(), expiry=None, label="frozen Friday-close quotes, Monday expiry"):
     import os
+    minutes0 = minutes; minutes = _mins(csv, minutes0, expiry)
     df, F, spot, T = cs.load(csv, minutes); fig_c, info = cs.dashboard(df, F, spot, T, minutes); Kg, ivg, q, sp, xr = cs.smile_density(df, F, T)
     iv_atm = float(np.interp(F, df.strike, df.iv_mid.interpolate().bfill().ffill())); g = info["gex"]; rv_ratio = hv / iv_atm
     res, mults, drifts = tl.analyse(df, F, T, iv_atm, Kg, q); fig_l = tl.render(df, F, spot, T, iv_atm, Kg, q, res, mults, drifts, f"TRADE LENS | held to the close, filled at bid/ask")
@@ -79,7 +87,7 @@ def build(csv, minutes, hv, out, history=(), label="frozen Friday-close quotes, 
     hist = []
     for p in sorted(history):
         if os.path.samefile(p, csv): continue
-        h, _, hsp, _ = cs.load(p, minutes); hist.append((h, hsp, _t_et(h)))
+        mh = _mins(p, minutes0, expiry); h, _, hsp, _ = cs.load(p, mh); hist.append((h, hsp, _t_et(h), mh))
     try: fig_e = ev.engine_figure(engine_from_chain(df, spot, minutes, _t_et(df), hist), hv=hv, note=(label if hist else "Friday-close quotes shown at Monday's open"))
     except Exception as e: fig_e = go.Figure(); fig_e.update_layout(template="plotly_dark", paper_bgcolor="#0b0f1a", height=200, width=1700, title=f"Engine panels unavailable: {e} (spx0dte_field.py must sit next to desk.py)")
     fig_l.update_layout(margin=dict(t=90)); build.extra = [fig_e]
@@ -99,7 +107,7 @@ def notes_for(has_session):
        "Field: net dealer gamma by strike over time. Red is net short gamma, where dealer hedging tends to add to moves. Blue is net long, where it tends to damp them. Call wall, put wall and gamma flip are drawn as lines.",
        "Ladder: open interest by strike, calls to the left of zero and puts to the right. Implied density: where the options market says the index is likely to finish. Hedge $ / 1%: the dealer hedging dollars a 1% move would trigger at each price.",
        "Skew, signal components and realised vs implied vol are measured against the snapshots taken so far. Each needs more than three snapshots to show anything, and they get more reliable the more snapshots there are.",
-       "Aggressor flow needs trade-by-trade prints. The chain snapshots don't include them, so that panel stays empty.",
+       "Aggressor flow needs trade-by-trade prints. The chain snapshots don't include them, so that panel is not shown.",
        "Dealer gamma signs are an assumption (dealers long calls, short puts), not observed positioning."]),
      ("Chain dashboard", "What the option chain says about the rest of the session.", [
        "Implied vol smile: implied vol by strike. A steeper left side means downside protection costs more. The band is the bid/ask range.",
@@ -206,12 +214,13 @@ def save(figs, out, png=True, notes=None, subtitle=""):
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(); ap.add_argument("csv"); ap.add_argument("--minutes", type=float, default=2085.7); ap.add_argument("--hv", type=float, default=0.2394); ap.add_argument("--out", default="desk"); ap.add_argument("--session", default=None, help="intraday log: t, spot, atm_iv [, straddle]"); ap.add_argument("--close", default=None, help="session close as a timestamp in the same clock as the log, e.g. \"2026-12-21 21:00\" (default: 16:00 on the first day)")
     ap.add_argument("--logs", default="logs/*.csv"); ap.add_argument("--lab-dir", default="lab"); ap.add_argument("--journal", default="paper_trades.csv")
-    ap.add_argument("--no-png", action="store_true", help="skip the PNG (no Chrome/kaleido needed)")
+    ap.add_argument("--no-png", action="store_true", help="skip the PNG (no Chrome/kaleido needed)"); ap.add_argument("--expiry", default=None, help="YYYY-MM-DD: price each snapshot over its own time to 16:00 New York on this date (needs a t column); overrides --minutes")
     ap.add_argument("--history", default=None, help="glob of earlier chain snapshots (same format, with a t column) fed to the engine before the main one"); ap.add_argument("--label", default="frozen Friday-close quotes, Monday expiry", help="short description of the data, shown in the board title")
     ap.add_argument("--scale", type=float, default=1.5, help="vertical size of each section relative to the original (1.0 = old compact layout)"); a = ap.parse_args()
-    import glob; fb, fc, fl, board, top, meta = build(a.csv, a.minutes, a.hv, a.out, glob.glob(a.history) if a.history else (), a.label); figs = [fb] + build.extra + [fc, fl]
-    figs.append(rt.render(rt.analyse(rt.load_session(a.session, close=a.close)), "SESSION: realised vs implied", False) if a.session else rt.render_pending(rt.calibration(days=60)))
-    figs.append(lw.lab_figure(a.logs, a.lab_dir, a.journal))
+    import glob; fb, fc, fl, board, top, meta = build(a.csv, a.minutes, a.hv, a.out, glob.glob(a.history) if a.history else (), a.expiry, a.label); figs = [fb] + build.extra + [fc, fl]
+    keep = [0, 1, 2, 3]                                             # only sections with real data are drawn: no simulated calibration, no empty research loop
+    if a.session: figs.append(rt.render(rt.analyse(rt.load_session(a.session, close=a.close)), "SESSION: realised vs implied", False)); keep.append(4)
+    if glob.glob(a.logs): figs.append(lw.lab_figure(a.logs, a.lab_dir, a.journal)); keep.append(5)
     for f in figs[1:]: f.update_layout(height=int(f.layout.height * a.scale), font=dict(size=13))      # taller sections, bigger text; the command board (first figure) is left as is
     for f in figs: f.update_layout(dragmode=False, font=dict(family=FONT), modebar=dict(bgcolor="rgba(0,0,0,0)", color="#9aa4b8", activecolor="#ffffff"))      # no drag or pinch zoom inside the charts
-    save(figs, a.out, png=not a.no_png, notes=notes_for(bool(a.session)), subtitle=a.label)
+    save(figs, a.out, png=not a.no_png, notes=[notes_for(True)[i] for i in keep], subtitle=a.label)
