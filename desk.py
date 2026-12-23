@@ -50,11 +50,19 @@ def _t_et(d):
     # quote time from the optional "t" column (UTC) as a naive New York time, which is what the engine panels expect
     return pd.Timestamp(d.t.iloc[0]).tz_localize("UTC").tz_convert("America/New_York").tz_localize(None).to_pydatetime() if "t" in d.columns else None
 
+DAY_MIN = 2085.7                                     # one trading day = 1/252 of a year, in calendar minutes (same convention as autofeed.py and the README)
+
+def pricing_minutes(t_utc, expiry):
+    # pricing horizon for a snapshot: a full day before the open on the expiry date, then the remaining share of the 390-minute session times a full day
+    NY = "America/New_York"; t = pd.Timestamp(t_utc).tz_localize("UTC").tz_convert(NY); d = pd.Timestamp(expiry).tz_localize(NY)
+    opening, close = d.replace(hour=9, minute=30), d.replace(hour=13 if expiry == "2026-12-24" else 16)
+    if t < opening: return DAY_MIN
+    return max((close - t).total_seconds() / 60.0 / 390.0 * DAY_MIN, 1.0)
+
 def _mins(path, default, expiry):
-    # minutes from the snapshot's own time (t column, UTC) to 16:00 New York on the expiry date; without --expiry the fixed horizon is used
+    # horizon for the snapshot in this file, from its t column (UTC); without --expiry the fixed --minutes value is used
     if not expiry: return default
-    t = pd.Timestamp(pd.read_csv(path, usecols=["t"]).t.iloc[0]).tz_localize("UTC")
-    return max((pd.Timestamp(f"{expiry} 16:00").tz_localize("America/New_York") - t).total_seconds() / 60.0, 1.0)
+    return pricing_minutes(pd.read_csv(path, usecols=["t"]).t.iloc[0], expiry)
 
 def build(csv, minutes, hv, out, history=(), expiry=None, label="frozen Friday-close quotes, Monday expiry"):
     import os
@@ -214,7 +222,7 @@ def save(figs, out, png=True, notes=None, subtitle=""):
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(); ap.add_argument("csv"); ap.add_argument("--minutes", type=float, default=2085.7); ap.add_argument("--hv", type=float, default=0.2394); ap.add_argument("--out", default="desk"); ap.add_argument("--session", default=None, help="intraday log: t, spot, atm_iv [, straddle]"); ap.add_argument("--close", default=None, help="session close as a timestamp in the same clock as the log, e.g. \"2026-12-21 21:00\" (default: 16:00 on the first day)")
     ap.add_argument("--logs", default="logs/*.csv"); ap.add_argument("--lab-dir", default="lab"); ap.add_argument("--journal", default="paper_trades.csv")
-    ap.add_argument("--no-png", action="store_true", help="skip the PNG (no Chrome/kaleido needed)"); ap.add_argument("--expiry", default=None, help="YYYY-MM-DD: price each snapshot over its own time to 16:00 New York on this date (needs a t column); overrides --minutes")
+    ap.add_argument("--no-png", action="store_true", help="skip the PNG (no Chrome/kaleido needed)"); ap.add_argument("--expiry", default=None, help="YYYY-MM-DD: price each snapshot over its own share of the trading day left before the close on this date (needs a t column); overrides --minutes")
     ap.add_argument("--history", default=None, help="glob of earlier chain snapshots (same format, with a t column) fed to the engine before the main one"); ap.add_argument("--label", default="frozen Friday-close quotes, Monday expiry", help="short description of the data, shown in the board title")
     ap.add_argument("--scale", type=float, default=1.5, help="vertical size of each section relative to the original (1.0 = old compact layout)"); a = ap.parse_args()
     import glob; fb, fc, fl, board, top, meta = build(a.csv, a.minutes, a.hv, a.out, glob.glob(a.history) if a.history else (), a.expiry, a.label); figs = [fb] + build.extra + [fc, fl]
