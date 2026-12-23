@@ -32,11 +32,19 @@ services:
     volumes:
       - live_data:/live:ro
       - ./archive:/archive
+  login:
+    build: .
+    restart: always
+    depends_on: [desk]
+    command: python login_gate.py
+    environment:
+      DESK_PASSWORD: ${DESK_PASSWORD}
+      DESK_UPSTREAM: http://desk:10000
   https:
     image: caddy:2
     restart: always
-    depends_on: [desk]
-    command: caddy reverse-proxy --from ${DESK_DOMAIN} --to desk:10000
+    depends_on: [login]
+    command: caddy reverse-proxy --from ${DESK_DOMAIN} --to login:8080
     ports:
       - "80:80"
       - "443:443"
