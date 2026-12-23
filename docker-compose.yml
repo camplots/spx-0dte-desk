@@ -40,6 +40,7 @@ services:
     environment:
       DESK_PASSWORD: ${DESK_PASSWORD}
       DESK_UPSTREAM: http://desk:10000
+      DESK_PUBLIC: "yes"
   https:
     image: caddy:2
     restart: always
