@@ -1,0 +1,40 @@
+# Render Blueprint: always-on live desk. New > Blueprint, pick this repo, enter the three secrets when asked.
+# The gateway is a private service (no public address); the desk web service reads from it over Render's private network.
+services:
+  - type: pserv
+    name: ib-gateway
+    runtime: image
+    image:
+      url: ghcr.io/gnzsnz/ib-gateway:stable
+    plan: standard
+    envVars:
+      - key: TWS_USERID
+        sync: false
+      - key: TWS_PASSWORD
+        sync: false
+      - key: TRADING_MODE
+        value: paper
+      - key: READ_ONLY_API
+        value: "yes"
+      - key: AUTO_RESTART_TIME
+        value: "11:59 PM"
+      - key: TWOFA_TIMEOUT_ACTION
+        value: restart
+      - key: RELOGIN_AFTER_TWOFA_TIMEOUT
+        value: "yes"
+      - key: TIME_ZONE
+        value: America/New_York
+  - type: web
+    name: spx-desk-live
+    runtime: docker
+    plan: starter
+    envVars:
+      - key: IB_HOST
+        fromService:
+          type: pserv
+          name: ib-gateway
+          property: host
+      - key: IB_PORT
+        value: "4004"
+      - key: DESK_PASSWORD
+        sync: false

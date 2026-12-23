@@ -1,0 +1,26 @@
+# Always-on desk on any small server: docker compose up -d
+# Fill in .env first (copy .env.example). Only the desk page is exposed; the gateway stays on the internal network.
+services:
+  ib-gateway:
+    image: ghcr.io/gnzsnz/ib-gateway:stable
+    restart: always
+    environment:
+      TWS_USERID: ${TWS_USERID}
+      TWS_PASSWORD: ${TWS_PASSWORD}
+      TRADING_MODE: paper
+      READ_ONLY_API: "yes"
+      AUTO_RESTART_TIME: "11:59 PM"
+      TWOFA_TIMEOUT_ACTION: restart
+      RELOGIN_AFTER_TWOFA_TIMEOUT: "yes"
+      TIME_ZONE: America/New_York
+  desk:
+    build: .
+    restart: always
+    depends_on: [ib-gateway]
+    environment:
+      IB_HOST: ib-gateway
+      IB_PORT: "4004"
+      DESK_PASSWORD: ${DESK_PASSWORD}
+      PORT: "10000"
+    ports:
+      - "80:10000"

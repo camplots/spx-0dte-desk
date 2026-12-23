@@ -77,7 +77,7 @@ def publish(expiry, quotes, delayed):
     path = os.path.join(folder, f"{now:%Y%m%dT%H%M%S}.csv"); d.to_csv(path, index=False)
     for old in sorted(glob.glob(os.path.join(folder, "*.csv")))[:-40]: os.remove(old)
     label = f"SPXW {close_of(expiry):%d %b %Y} | {note} | updated {now.astimezone(NY):%H:%M} ET"
-    subprocess.run([sys.executable, "desk.py", path, "--history", os.path.join(folder, "*.csv"), "--minutes", f"{mins:.1f}",
+    subprocess.run([sys.executable, "desk.py", path, "--history", os.path.join(folder, "*.csv"), "--expiry", f"{close_of(expiry):%Y-%m-%d}",
                     "--label", label, "--no-png", "--out", "public/next"], cwd=ROOT, check=True, timeout=600)
     page = open(os.path.join(PUB, "next.html"), encoding="utf-8").read()
     page = page.replace('<meta charset="utf-8">', '<meta charset="utf-8"><meta http-equiv="refresh" content="120">', 1)

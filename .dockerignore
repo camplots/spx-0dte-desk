@@ -1,0 +1,8 @@
+.git
+.emergent
+public
+site
+build
+data/live
+__pycache__
+.env
