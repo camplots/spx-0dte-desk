@@ -25,6 +25,10 @@ def ivsolve(price, S, K, T, right):
     try: return brentq(lambda v: bsp(S, K, T, v, right) - price, 1e-4, 5.0)
     except Exception: return np.nan
 
+def level_name(df):
+    # autofeed.py derives the level from put-call parity; it is not the published index
+    return "options-implied index" if "img" in df.columns and (df.img == "IB Gateway").all() else "index"
+
 def load(path, minutes_to_close):
     df = pd.read_csv(path).sort_values("strike").reset_index(drop=True)
     T = minutes_to_close / MIN_YR
@@ -189,7 +193,7 @@ def dashboard(df, F, spot, T, minutes_to_close):
         fig.add_trace(go.Scatter(x=[f"-{x}" for x in xs], y=ldn, mode="lines+markers", line=dict(color="#aaa", dash="dot")), 3, 1)
         fig.add_trace(go.Scatter(x=[f"+{x}" for x in xs], y=lup, mode="lines+markers", line=dict(color="#aaa", dash="dot")), 3, 1)
         fig.update_yaxes(tickformat=".0%", row=3, col=1); fig.update_xaxes(title_text="points from forward<br>dotted = lognormal at ATM vol", row=3, col=1, categoryorder="array", categoryarray=[f"-{x}" for x in xs[::-1]] + [f"+{x}" for x in xs])
-        lv = [("Forward (parity)", f"{F:.1f}"), ("Index close", f"{spot:.1f}"), ("ATM straddle", f"{straddle:.1f} pts (±{straddle / F:.2%})"),
+        lv = [("Forward (parity)", f"{F:.1f}"), (level_name(df).capitalize(), f"{spot:.1f}"), ("ATM straddle", f"{straddle:.1f} pts (±{straddle / F:.2%})"),
               ("Density 1-sd", f"±{mo['sd']:.0f} pts"), ("Density median / mode", f"{mo['median']:.0f} / {mo['mode']:.0f}")]
         if has_oi:
             lv += [("Call wall (OTM OI)", f"{gex['call_wall']:.0f} ({gex['call_wall_oi']:,.0f})"), ("Put wall (OTM OI)", f"{gex['put_wall']:.0f} ({gex['put_wall_oi']:,.0f})"),
@@ -205,7 +209,7 @@ def dashboard(df, F, spot, T, minutes_to_close):
             cells=dict(values=[names, [f"{r['outlay']:.0f}" for r in pk], [f"{r['spread']:.2f}" for r in pk], [("-" if not np.isfinite(r["req_ratio"]) else f"{r['req_ratio']:.2f}x") for r in pk]],
                        fill_color="#0b0f1a", font=dict(color="#ddd", size=11), align="left")), 3, 3)
     fig.update_layout(template="plotly_dark", paper_bgcolor="#070a12", plot_bgcolor="#070a12", height=1180, showlegend=False, margin=dict(l=55, r=20, t=110, b=40), font=dict(size=11),
-        title=dict(text=(f"SPX chain snapshot  |  forward {F:.1f} (index {spot:.1f})  |  priced over {minutes_to_close:.0f} min  |  ATM IV {iv_atm:.1%}  |  straddle {straddle:.1f} pts"
+        title=dict(text=(f"SPX chain snapshot  |  forward {F:.1f} ({level_name(df)} {spot:.1f})  |  priced over {minutes_to_close:.0f} min  |  ATM IV {iv_atm:.1%}  |  straddle {straddle:.1f} pts"
                          f"<br><sup>density: mean {mo['mean']:.1f}, sd {mo['sd']:.1f}, skew {mo['skew']:+.2f}, median {mo['median']:.1f}, P(up) {mo['p_up']:.0%}, P(&lt;-25) {mo['p_dn25']:.1%} vs P(&gt;+25) {mo['p_up25']:.1%}, "
                          f"P(&lt;-50) {mo['p_dn50']:.1%} vs P(&gt;+50) {mo['p_up50']:.1%}</sup>"
                          + (f"<br><sup>open interest (OTM walls): calls {gex['call_wall']:.0f}, puts {gex['put_wall']:.0f}; OI-convention net gamma {gex['total']:+.2f} $bn per 1% (dealers long calls, short puts)</sup>" if has_oi else "")), x=0.01, xanchor="left", font=dict(size=14)))

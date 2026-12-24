@@ -71,7 +71,7 @@ def engine_figure(eng, hv=None, note="", close_hhmm=(16, 0)):
     iv = np.array(eng.iv_hist) * 100; fig.add_trace(go.Scatter(x=tx, y=iv, mode="lines+markers", line=dict(color="#9be7ff", width=2), name="ATM IV"), 4, 1)
     for hist, col, nm in ((eng.rv5_hist, "#ff9f1c", "RV 5m"), (eng.rv15_hist, "#c08457", "RV 15m")): fig.add_trace(go.Scatter(x=tx, y=np.array(hist, float) * 100, mode="lines", line=dict(color=col), name=nm), 4, 1)
     z = np.array(eng.z_hist, float); up = np.isfinite(z) & (z >= 2); fig.add_trace(go.Scatter(x=np.array(tx, dtype=object)[up], y=np.array(eng.rv5_hist, float)[up] * 100, mode="markers", marker=dict(color="#7CFC00", size=6), name="RV above IV (z>=2)"), 4, 1)
-    hv_text = f"trailing realised {hv:.1%} (IBKR, window unknown)" if hv else ""
+    hv_text = f"trailing realised {hv:.1%} (last 20 daily closes)" if hv else ""
     if hv and np.any(np.isfinite(np.array(eng.rv5_hist, float))): fig.add_hline(y=hv * 100, line=dict(color="#ff4fd8", dash="dot", width=1), annotation_text=hv_text, annotation_position="top left", exclude_empty_subplots=False, row=4, col=1)
     elif hv: fig.add_annotation(text=hv_text, xref="x domain", yref="y domain", x=0, y=1, showarrow=False, font=dict(color="#aaa", size=11), exclude_empty_subplots=False, row=4, col=1)      # no realised series yet: a far-off line would only squash the implied vol
     if not np.any(np.isfinite(np.array(eng.rv5_hist, float))): fig.add_annotation(text="no intraday returns yet: realised vol needs a live spot series", xref="x domain", yref="y domain", x=0.5, y=0.25, showarrow=False, font=dict(color="#aaa", size=11), exclude_empty_subplots=False, row=4, col=1)

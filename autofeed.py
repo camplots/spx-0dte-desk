@@ -44,6 +44,40 @@ def chain_frame(quotes, stamp_utc, note):
     d["img"] = "IB Gateway"; d["clock"] = note; d["flag"] = ""; d["t"] = stamp_utc
     return d
 
+_HV = {"day": None, "tried": 0.0, "hv": None}
+
+def trailing_hv(ib, days=20):
+    # measured trailing realised vol: last `days` completed close-to-close SPX returns from IB daily bars, annualised by sqrt(252). None if IB does not supply them.
+    today = f"{datetime.now(NY):%Y-%m-%d}"
+    if _HV["day"] == today or time.time() - _HV["tried"] < 1800: return _HV["hv"]
+    _HV.update(tried=time.time(), hv=None)                                       # never carry an old day's figure forward
+    try:
+        from ib_async import Index
+        idx = Index("SPX", "CBOE", "USD"); ib.qualifyContracts(idx)
+        bars = ib.reqHistoricalData(idx, endDateTime="", durationStr="3 M", barSizeSetting="1 day", whatToShow="TRADES", useRTH=True, timeout=30)
+        hv = hv_from_closes([b.close for b in bars if str(b.date)[:10] < today], days)
+        if hv is None: raise RuntimeError(f"only {len(bars)} daily bars")
+        _HV.update(day=today, hv=hv); print(f"trailing realised vol: {hv:.2%} ({days} daily closes from IB)", flush=True)
+    except Exception as e: print(f"trailing realised vol unavailable: {type(e).__name__}: {e}", flush=True)
+    return _HV["hv"]
+
+def hv_from_closes(closes, days=20):
+    c = np.array([float(x) for x in closes if ok(x) and x > 0])
+    return float(np.std(np.diff(np.log(c[-days - 1:])), ddof=1) * math.sqrt(252)) if len(c) > days else None
+
+# Age banner: runs in the viewer's browser, so it still works when the feed, the gateway or the desk process has stopped.
+STALE_AFTER_MIN = 5
+BANNER = """<div id="age" role="status" style="position:sticky;top:0;z-index:9;padding:10px 16px;font:600 14px/1.4 sans-serif;text-align:center"></div><script>(function(){
+var made=%d,limit=%d,e=document.getElementById('age');function show(){var m=Math.max(0,Math.floor((Date.now()-made)/60000));
+var p={};new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',weekday:'short',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(new Date()).forEach(function(x){p[x.type]=x.value});
+var t=+p.hour*60+ +p.minute,open=p.weekday!=='Sat'&&p.weekday!=='Sun'&&t>=570&&t<960;
+var ago=m<60?m+' min':m<2880?Math.floor(m/60)+' h '+m%%60+' min':Math.floor(m/1440)+' days';
+if(m<limit){e.textContent='Updating. Last update '+(m<1?'under 1 min':ago)+' ago. %s.';e.style.background='#12341b';e.style.color='#b9f5c4'}
+else if(open){e.textContent='STALE: last update '+ago+' ago. Do not use these numbers. The feed has stopped, unless today is a US market holiday or early close.';e.style.background='#a11212';e.style.color='#fff'}
+else{e.textContent='STALE: last update '+ago+' ago. US market is outside regular hours.';e.style.background='#5a4300';e.style.color='#ffe9a8'}
+var n=document.querySelector('nav');if(n)n.style.top=e.offsetHeight+'px'}
+show();document.addEventListener('DOMContentLoaded',show);setInterval(show,10000)})();</script>"""
+
 def fetch(ib, centre):
     from ib_async import Index, Option
     params = ib.reqSecDefOptParams("SPX", "", "IND", SPX_CONID)
@@ -79,11 +113,14 @@ def log_session(folder, path, day):
         f.write(f"{t.tz_localize('UTC').tz_convert(NY):%Y-%m-%d %H:%M:%S},{spot},{float(np.interp(F, df.strike, df.iv_mid.interpolate().bfill().ffill()))}\n")
     return log if len(pd.read_csv(log)) >= 2 else None
 
-def publish(expiry, quotes, delayed, extra=None):
+def publish(expiry, quotes, delayed, extra=None, hv=None):
     now = datetime.now(timezone.utc); quoted = now - timedelta(minutes=15 if delayed else 0)
     mins = pricing_minutes(expiry, quoted.astimezone(NY))
     if mins < 20: raise RuntimeError("too close to expiry; keeping the last page")
     note = "quotes about 15 min delayed" if delayed else "live quotes"
+    no_oi = sum(1 for q in quotes.values() if not ok(q[4]))
+    if no_oi == len(quotes): raise RuntimeError("no open interest received; keeping the last page")      # zeros would draw false walls and gamma
+    if no_oi: note += f", open interest missing on {no_oi} of {len(quotes)} options (counted as 0)"
     d = chain_frame(quotes, quoted.strftime("%Y-%m-%d %H:%M:%S"), note)
     folder = os.path.join(ROOT, "data", "live", expiry); os.makedirs(folder, exist_ok=True)
     path = os.path.join(folder, f"{now:%Y%m%dT%H%M%S}.csv"); d.to_csv(path, index=False)
@@ -91,16 +128,18 @@ def publish(expiry, quotes, delayed, extra=None):
     label = f"SPXW {close_of(expiry):%d %b %Y} | {note} | updated {now.astimezone(NY):%H:%M} ET"
     day = f"{close_of(expiry):%Y-%m-%d}"; session = log_session(folder, path, day)
     cmd = [sys.executable, "desk.py", path, "--history", os.path.join(folder, "*.csv"), "--expiry", day, "--label", label, "--no-png", "--out", "public/next"]
+    if hv is not None: cmd += ["--hv", f"{hv:.6f}"]
     if session: cmd += ["--session", session, "--close", close_of(expiry).strftime("%Y-%m-%d %H:%M")]
     subprocess.run(cmd, cwd=ROOT, check=True, timeout=600)
     page = open(os.path.join(PUB, "next.html"), encoding="utf-8").read()
     page = page.replace('<meta charset="utf-8">', '<meta charset="utf-8"><meta http-equiv="refresh" content="120">', 1)
+    page = page.replace("<body>", "<body>" + BANNER % (int(now.timestamp() * 1000), STALE_AFTER_MIN, note[0].upper() + note[1:]), 1)
     open(os.path.join(PUB, "next.html"), "w", encoding="utf-8").write(page)
     os.replace(os.path.join(PUB, "next.html"), os.path.join(PUB, "index.html"))
     print(f"published {expiry} {len(d)} strikes, level {d.spot_img.iloc[0]}, {note}", flush=True)
     if os.getenv("DESK_DB"):
         import store
-        try: store.record(path, day, extra, delayed, f"{now:%Y-%m-%d %H:%M:%S}")
+        try: store.record(path, day, extra, delayed, f"{now:%Y-%m-%d %H:%M:%S}", hv=hv)
         except Exception as e: print(f"[store] snapshot not saved: {type(e).__name__}: {e}", flush=True)
     return float(d.spot_img.iloc[0])
 
@@ -132,7 +171,7 @@ def main():
             if not ib.isConnected():
                 ib.connect(os.environ["IB_HOST"], int(os.getenv("IB_PORT", "4003")), clientId=17, timeout=30, readonly=True)
                 ib.reqMarketDataType(3)       # live if subscribed, otherwise delayed
-            centre = publish(*fetch(ib, centre))
+            data = fetch(ib, centre); centre = publish(*data, hv=trailing_hv(ib))
         except Exception as e:
             print(f"update failed: {type(e).__name__}: {e}", flush=True); centre = None
         wait = max(10, REFRESH - (time.time() - started))

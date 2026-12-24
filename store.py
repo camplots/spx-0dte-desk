@@ -6,7 +6,6 @@
 import glob, json, math, os, sqlite3, sys
 import numpy as np, pandas as pd
 
-HV = 0.2394                                           # desk.py's default trailing realised vol (the "Trailing RV vs IV" vote uses it)
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS snapshots (id INTEGER PRIMARY KEY, expiry TEXT NOT NULL, quote_utc TEXT NOT NULL, captured_utc TEXT NOT NULL,
   delayed INTEGER, spot REAL, forward REAL, atm_iv REAL, straddle REAL, minutes_left REAL, n_strikes INTEGER, source TEXT, UNIQUE (expiry, quote_utc));
@@ -65,7 +64,7 @@ def _engine_step(day, df, spot, minutes, t):
     import spx0dte_field as sf
     if day not in _ENG:
         c = round(float(df.strike.median()) / 5) * 5; _ENG.clear(); _ENG[day] = (sf.Engine(mode="convention"), np.arange(c - 250, c + 250.1, 5.0))
-    eng, K = _ENG[day]; sf.minutes_to_close = lambda tt: minutes
+    eng, K = _ENG[day]; sf.minutes_to_close = lambda tt: minutes; sf.RV_MIN_PER_YEAR = 252 * 390.0      # realised vol per trading minute, the same basis as the implied vol
     d = df.set_index("strike").reindex(K); n = len(K); nn = np.full(n, np.nan); z = np.zeros(n)
     side = lambda c: dict(bid=d[f"{c}_bid"].values.astype(float), ask=d[f"{c}_ask"].values.astype(float), last=nn.copy(), vol=z.copy(),
                           oi=d[f"{c}_oi"].fillna(0).values.astype(float), iv=d[f"{c}_iv_mid"].values.astype(float))
@@ -73,13 +72,13 @@ def _engine_step(day, df, spot, minutes, t):
     return eng.last
 
 
-def record(path, day, extra=None, delayed=True, captured_utc=None, source="IB Gateway"):
+def record(path, day, extra=None, delayed=True, captured_utc=None, source="IB Gateway", hv=None):
     """Store one snapshot file: quotes, engine reading, ranked opportunities, and mark every open opportunity of this expiry."""
     import chain_snapshot as cs, trade_lens as tl, desk
     t = pd.Timestamp(pd.read_csv(path, usecols=["t"]).t.iloc[0]); minutes = desk.pricing_minutes(t, day)
     df, F, spot, T = cs.load(path, minutes); _, info = cs.dashboard(df, F, spot, T, minutes); Kg, ivg, q, sp, xr = cs.smile_density(df, F, T)
     iv_atm = float(np.interp(F, df.strike, df.iv_mid.interpolate().bfill().ffill())); g = info["gex"] or {}
-    res, _, _ = tl.analyse(df, F, T, iv_atm, Kg, q); board = desk.votes(df, res, HV / iv_atm, g.get("total", 0.0), F)
+    res, _, _ = tl.analyse(df, F, T, iv_atm, Kg, q); board = desk.votes(df, res, hv / iv_atm if hv else float("nan"), g.get("total", 0.0), F)
     con = db(); cur = con.cursor()
     cur.execute("INSERT OR IGNORE INTO snapshots (expiry, quote_utc, captured_utc, delayed, spot, forward, atm_iv, straddle, minutes_left, n_strikes, source) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
                 (day, f"{t:%Y-%m-%d %H:%M:%S}", captured_utc or f"{t:%Y-%m-%d %H:%M:%S}", int(delayed), spot, F, iv_atm, _f(info["straddle"]), minutes, len(df), source))

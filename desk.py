@@ -20,7 +20,7 @@ def votes(df, res, rv_ratio, gex_total, F):
     out = []
     for r in res:
         k = kind(r["name"]); v = {}
-        v["Trailing RV vs IV"] = 0 if (k == "dir" or 0.87 <= rv_ratio <= 1.15) else (1 if (k == "long") == (rv_ratio > 1) else -1)
+        v["Trailing RV vs IV"] = 0 if (k == "dir" or not np.isfinite(rv_ratio) or 0.87 <= rv_ratio <= 1.15) else (1 if (k == "long") == (rv_ratio > 1) else -1)
         v["Dealer gamma (assumed sign)"] = 0 if (k == "dir" or abs(gex_total) < 0.5) else (1 if (k == "short") == (gex_total > 0) else -1)
         v["Skew"] = 1 if r["name"].startswith("Put credit") else (-1 if r["name"].startswith("Put debit") else 0)
         cr = r["spread_cost"] / max(abs(r["maxloss"]), 1); v["Cost to cross"] = 1 if cr < 0.025 else (-1 if cr > 0.08 else 0)
@@ -35,7 +35,7 @@ def votes(df, res, rv_ratio, gex_total, F):
 def engine_from_chain(df, spot, minutes, t=None, history=()):
     # run the live engine on the chain(s): earlier snapshots first (history = [(chain, spot, time)]), then this one, so the time-based panels have something to show
     import spx0dte_field as sf
-    cur = [minutes]; sf.minutes_to_close = lambda tt: cur[0]      # each snapshot is priced over its own time to the close
+    cur = [minutes]; sf.minutes_to_close = lambda tt: cur[0]; sf.RV_MIN_PER_YEAR = 252 * 390.0      # realised vol per trading minute, the same basis as the implied vol; each snapshot is priced over its own time to the close
     eng = sf.Engine(mode="convention")
     def snap(d, sp, tt, mm):
         cur[0] = mm
@@ -67,11 +67,11 @@ def _mins(path, default, expiry):
     if not expiry: return default
     return pricing_minutes(pd.read_csv(path, usecols=["t"]).t.iloc[0], expiry)
 
-def build(csv, minutes, hv, out, history=(), expiry=None, label="frozen Friday-close quotes, Monday expiry"):
+def build(csv, minutes, hv, out, history=(), expiry=None, label="snapshot from file"):
     import os
     minutes0 = minutes; minutes = _mins(csv, minutes0, expiry)
     df, F, spot, T = cs.load(csv, minutes); fig_c, info = cs.dashboard(df, F, spot, T, minutes); Kg, ivg, q, sp, xr = cs.smile_density(df, F, T)
-    iv_atm = float(np.interp(F, df.strike, df.iv_mid.interpolate().bfill().ffill())); g = info["gex"]; rv_ratio = hv / iv_atm
+    iv_atm = float(np.interp(F, df.strike, df.iv_mid.interpolate().bfill().ffill())); g = info["gex"]; rv_ratio = hv / iv_atm if hv else np.nan
     res, mults, drifts = tl.analyse(df, F, T, iv_atm, Kg, q); fig_l = tl.render(df, F, spot, T, iv_atm, Kg, q, res, mults, drifts, f"TRADE LENS | held to the close, filled at bid/ask")
     cf = confluence(df, F, Kg, q); top = cf.head(3); board = votes(df, res, rv_ratio, g["total"], F)
     for _, r in top.iterrows():                                     # mark confluence strikes on every strike-indexed panel
@@ -88,18 +88,18 @@ def build(csv, minutes, hv, out, history=(), expiry=None, label="frozen Friday-c
     fig_b.add_trace(go.Table(header=dict(values=["Strike", "Call OI", "Put OI", "Net gamma $bn/1%", "Dens/pt", "Quote spread"], fill_color="#16213a", font=dict(color="#ddd", size=10), align="left"),
         cells=dict(values=[[f"{r.strike:.0f}" for _, r in top.iterrows()], [f"{r.c_oi:,.0f}" for _, r in top.iterrows()], [f"{r.p_oi:,.0f}" for _, r in top.iterrows()], [f"{r.gex:+.2f}" for _, r in top.iterrows()],
                            [f"{r.dens:.4f}" for _, r in top.iterrows()], [f"{(r.c_spread + r.p_spread) / 2:.2f}" for _, r in top.iterrows()]], fill_color="#0b0f1a", font=dict(color="#ddd", size=11), align="left", height=24)), 1, 2)
-    notes = (f"Reading: net = sum of 5 votes (+1 supports, -1 opposes). Trailing realised vol {hv:.1%} vs ATM implied {iv_atm:.1%} = {rv_ratio:.2f}x (window of the realised figure unknown). "
+    notes = (f"Reading: net = sum of 5 votes (+1 supports, -1 opposes). " + (f"Trailing realised vol {hv:.1%} (last 20 daily closes) vs ATM implied {iv_atm:.1%} = {rv_ratio:.2f}x. " if hv else f"Trailing realised vol: not available, so that vote is 0 for every structure. ATM implied {iv_atm:.1%}. ") +
              f"Assumed-sign net gamma {g['total']:+.1f} $bn/1%. Belief gap = how far realised moves (or the close, for directional structures) must differ from the market to break even.")
     import textwrap; notes = "<br>".join(textwrap.wrap(notes, 170))
     fig_c.update_layout(height=1340, margin=dict(b=90))
     fig_b.update_layout(template="plotly_dark", paper_bgcolor="#0b0f1a", height=520, width=1700, margin=dict(t=70, l=40, r=40, b=120),
-                        title=dict(text=f"SPX 0DTE DESK | forward {F:.1f} | index {spot:.2f} | straddle {info['straddle']:.1f} | {label}", x=0.01, font=dict(size=15)),
+                        title=dict(text=f"SPX 0DTE DESK | forward {F:.1f} | {cs.level_name(df)} {spot:.2f} | straddle {info['straddle']:.1f} | {label}", x=0.01, font=dict(size=15)),
                         annotations=list(fig_b.layout.annotations) + [dict(text=notes, x=0.0, y=-0.02, xref="paper", yref="paper", showarrow=False, xanchor="left", yanchor="top", font=dict(size=11, color="#aaa"))])
     hist = []
     for p in sorted(history):
         if os.path.samefile(p, csv): continue
         mh = _mins(p, minutes0, expiry); h, _, hsp, _ = cs.load(p, mh); hist.append((h, hsp, _t_et(h), mh))
-    try: fig_e = ev.engine_figure(engine_from_chain(df, spot, minutes, _t_et(df), hist), hv=hv, note=(label if hist else "Friday-close quotes shown at Monday's open"))
+    try: fig_e = ev.engine_figure(engine_from_chain(df, spot, minutes, _t_et(df), hist), hv=hv, note=label)
     except Exception as e: fig_e = go.Figure(); fig_e.update_layout(template="plotly_dark", paper_bgcolor="#0b0f1a", height=200, width=1700, title=f"Engine panels unavailable: {e} (spx0dte_field.py must sit next to desk.py)")
     fig_l.update_layout(margin=dict(t=90)); build.extra = [fig_e]
     return fig_b, fig_c, fig_l, board, top, dict(F=F, spot=spot, iv_atm=iv_atm, rv_ratio=rv_ratio, g=g, straddle=info["straddle"])
@@ -139,7 +139,7 @@ def notes_for(has_session):
        "Realised vs implied vol: 5-minute and 15-minute realised vol against at-the-money implied vol. Flags only appear where the 15-minute test is significant (|z| of 2 or more).",
        "Variance pace: the share of the day's priced variance already used up. Above the time elapsed means the day is running hot.",
        "Hedged straddle P&L: a rough estimate of gamma minus theta, with no vega and no costs.",
-       "Caution: with the index not trading overnight, spot here is the forward implied by the option quotes, so these numbers mostly reflect quote noise. Quotes are about 15 minutes delayed."] if has_session else [
+       "Caution: spot here is the index level implied by the option quotes, not the published index, so short-window realised vol includes some quote noise. Quotes are about 15 minutes delayed."] if has_session else [
        "False-alarm table: from simulated data, how often a realised-above-implied flag fires when nothing is wrong, by window and threshold.",
        "Use it to judge how much weight to give a flag. Flags at low thresholds on short windows are frequent and mean little.",
        "Provide a session log (--session) to fill the live panels."])),
@@ -228,14 +228,14 @@ def save(figs, out, png=True, notes=None, subtitle=""):
         canvas.save(out + ".png")
 
 if __name__ == "__main__":
-    ap = argparse.ArgumentParser(); ap.add_argument("csv"); ap.add_argument("--minutes", type=float, default=2085.7); ap.add_argument("--hv", type=float, default=0.2394); ap.add_argument("--out", default="desk"); ap.add_argument("--session", default=None, help="intraday log: t, spot, atm_iv [, straddle]"); ap.add_argument("--close", default=None, help="session close as a timestamp in the same clock as the log, e.g. \"2026-12-21 21:00\" (default: 16:00 on the first day)")
+    ap = argparse.ArgumentParser(); ap.add_argument("csv"); ap.add_argument("--minutes", type=float, default=2085.7); ap.add_argument("--hv", type=float, default=None, help="measured trailing realised vol, annualised; left out = shown as not available"); ap.add_argument("--out", default="desk"); ap.add_argument("--session", default=None, help="intraday log: t, spot, atm_iv [, straddle]"); ap.add_argument("--close", default=None, help="session close as a timestamp in the same clock as the log, e.g. \"2026-12-21 21:00\" (default: 16:00 on the first day)")
     ap.add_argument("--logs", default="logs/*.csv"); ap.add_argument("--lab-dir", default="lab"); ap.add_argument("--journal", default="paper_trades.csv")
     ap.add_argument("--no-png", action="store_true", help="skip the PNG (no Chrome/kaleido needed)"); ap.add_argument("--expiry", default=None, help="YYYY-MM-DD: price each snapshot over its own share of the trading day left before the close on this date (needs a t column); overrides --minutes")
-    ap.add_argument("--history", default=None, help="glob of earlier chain snapshots (same format, with a t column) fed to the engine before the main one"); ap.add_argument("--label", default="frozen Friday-close quotes, Monday expiry", help="short description of the data, shown in the board title")
+    ap.add_argument("--history", default=None, help="glob of earlier chain snapshots (same format, with a t column) fed to the engine before the main one"); ap.add_argument("--label", default="snapshot from file", help="short description of the data, shown in the board title")
     ap.add_argument("--scale", type=float, default=1.5, help="vertical size of each section relative to the original (1.0 = old compact layout)"); a = ap.parse_args()
     import glob; fb, fc, fl, board, top, meta = build(a.csv, a.minutes, a.hv, a.out, glob.glob(a.history) if a.history else (), a.expiry, a.label); figs = [fb] + build.extra + [fc, fl]
     keep = [0, 1, 2, 3]                                             # only sections with real data are drawn: no simulated calibration, no empty research loop
-    if a.session: figs.append(rt.render(rt.analyse(rt.load_session(a.session, close=a.close)), "SESSION: realised vs implied", False)); keep.append(4)
+    if a.session: figs.append(rt.render(rt.analyse(rt.load_session(a.session, close=a.close, expiry=a.expiry)), "SESSION: realised vs implied", False)); keep.append(4)
     if glob.glob(a.logs): figs.append(lw.lab_figure(a.logs, a.lab_dir, a.journal)); keep.append(5)
     import os, store
     if os.getenv("DESK_DB") and store.has_results(): figs.append(store.results_figure()); keep.append(6)

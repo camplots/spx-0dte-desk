@@ -8,6 +8,7 @@ import numpy as np
 from scipy.special import ndtr
 from scipy.signal import savgol_filter
 ET = ZoneInfo("America/New_York"); MULT = 100; MIN_PER_YEAR = 525600.0
+RV_MIN_PER_YEAR = MIN_PER_YEAR      # basis for realised vol; the desk sets 252*390 because it prices options on trading time
 def _d1(S, K, T, v): return (np.log(S / K) + 0.5 * v * v * T) / (v * np.sqrt(T))
 def bs_price(S, K, T, v, right):
     d1 = _d1(S, K, T, v); d2 = d1 - v * np.sqrt(T)
@@ -121,7 +122,7 @@ class Engine:
         if len(ss) < 4: return np.nan, 0
         r = np.diff(np.log(ss)); dt = np.array([(tt[i + 1] - tt[i]).total_seconds() / 60 for i in range(len(tt) - 1)]); ok = dt > 0
         if ok.sum() < 3: return np.nan, 0
-        return float(np.sqrt(np.sum(r[ok] ** 2) / (dt[ok].sum() / MIN_PER_YEAR))), int(ok.sum())
+        return float(np.sqrt(np.sum(r[ok] ** 2) / (dt[ok].sum() / RV_MIN_PER_YEAR))), int(ok.sum())
     def _vol_track(self, iv_c, iv_p, a):
         iv_atm = float(np.nanmean([iv_c[a], iv_p[a]])); rv5, n5 = self.realised_vol(5); rv15, _ = self.realised_vol(15)
         z = float(np.log(rv5 / iv_atm) * np.sqrt(2 * n5)) if np.isfinite(rv5) and rv5 > 0 and n5 > 0 else np.nan

@@ -6,12 +6,12 @@ Research and visualisation tooling for SPX 0DTE options. It looks for statistica
 
 ```
 pip install -r requirements.txt
-python desk.py data/spx_chain_2026-12-21_0DTE_fri-close_ibkr.csv --minutes 2085.7 --hv 0.2394 --out desk
+python desk.py data/spx_chain_2026-12-21_0DTE_fri-close_ibkr.csv --minutes 2085.7 --out desk
 python desk.py data/<chain>.csv --session session.csv      # fills the realised-vs-implied section from a live log
 python rvtrade.py --selftest                                # false-alarm calibration table
 ```
 
-`--minutes` is the pricing horizon in calendar minutes (2085.7 = one trading day, 1/252 of a year). `--hv` is trailing realised vol, used as a reference line. `desk.py` writes `desk.html` and `desk.png`.
+`--minutes` is the pricing horizon in calendar minutes (2085.7 = one trading day, 1/252 of a year). `--hv` is measured trailing realised vol; leave it out and it is shown as not available. `desk.py` writes `desk.html` and `desk.png`.
 
 ## Research loop (paper trading and rule search)
 
@@ -35,7 +35,7 @@ Build command `pip install -r requirements.txt && python build_static.py`, publi
 
 ## Auto update (your own computer, free)
 
-`autofeed.py` pulls the SPXW 0DTE chain from a running IB Gateway about every 3 minutes, rebuilds the page and serves it behind a password. It connects read-only and places no orders. Not yet run against a real gateway.
+`autofeed.py` pulls the SPXW 0DTE chain from a running IB Gateway about every 3 minutes, rebuilds the page and serves it behind a password. It connects read-only and places no orders. Trailing realised vol is measured from IBKR's last 20 daily SPX closes; if IBKR does not supply them the page says so and that vote is 0. A banner shows the age of the page and turns red when it is over 5 minutes old in market hours.
 
 Set `IB_HOST=127.0.0.1`, `IB_PORT=4001` (the Gateway default for live accounts) and `DESK_PASSWORD`, run `python autofeed.py`, then open `http://localhost:10000` (user `desk`).
 

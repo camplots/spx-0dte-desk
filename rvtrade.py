@@ -10,22 +10,27 @@ def bs_straddle(S, K, T, v):
     d1 = (np.log(S / K) + 0.5 * v * v * T) / (v * np.sqrt(T)); d2 = d1 - v * np.sqrt(T); c = S * ndtr(d1) - K * ndtr(d2); return c + (c - S + K)
 def bs_gamma(S, K, T, v): d1 = (np.log(S / K) + 0.5 * v * v * T) / (v * np.sqrt(T)); return phi(d1) / (S * v * np.sqrt(T))
 
-def rv_window(t, S, minutes):
+def rv_window(t, S, minutes, mpy=MPY):
     r = np.r_[0.0, np.diff(np.log(S))]; dt = np.r_[0.0, np.diff(t)]; C = np.cumsum(r * r); D = np.cumsum(dt)
     j = np.searchsorted(t, t - minutes, side="right"); i = np.arange(len(t)); n = i - j; ok = n >= 3
-    rv = np.where(ok, np.sqrt((C - C[j]) / np.maximum((D - D[j]) / MPY, 1e-12)), np.nan); return rv, np.where(ok, n, 0)
+    rv = np.where(ok, np.sqrt((C - C[j]) / np.maximum((D - D[j]) / mpy, 1e-12)), np.nan); return rv, np.where(ok, n, 0)
 
-def load_session(src, close_hhmm=(16, 0), close=None):
+def load_session(src, close_hhmm=(16, 0), close=None, expiry=None):
     df = pd.read_csv(src) if isinstance(src, str) else src.copy(); df["t"] = pd.to_datetime(df["t"]); t0 = df.t.iloc[0]
     close = pd.Timestamp(close) if close else t0.normalize() + pd.Timedelta(hours=close_hhmm[0], minutes=close_hhmm[1])      # close: full timestamp, for a session that starts the evening before
     df["tmin"] = (df.t - t0).dt.total_seconds() / 60; df["T_rem"] = ((close - df.t).dt.total_seconds() / 60).clip(lower=0.5) / MPY
+    df.attrs["rv_mpy"] = MPY
+    if expiry:                                           # desk logs (New York time): implied vol is quoted on trading time, so time left and realised vol must be too
+        from desk import pricing_minutes
+        utc = df.t.dt.tz_localize("America/New_York").dt.tz_convert("UTC").dt.tz_localize(None)
+        df["T_rem"] = [pricing_minutes(x, expiry) / MPY for x in utc]; df.attrs["rv_mpy"] = 252 * 390.0
     if "straddle" not in df: df["straddle"] = 0.7979 * df.spot * df.atm_iv * np.sqrt(df.T_rem)
-    df.attrs["T_total"] = (close - t0).total_seconds() / 60 / MPY; return df
+    df.attrs["T_total"] = float(df.T_rem.iloc[0]) if expiry else (close - t0).total_seconds() / 60 / MPY; return df
 
 def analyse(df, price_vol=None):
     t, S, iv = df.tmin.values, df.spot.values, df.atm_iv.values; iv0 = float(price_vol if price_vol else iv[0]); out = df.copy()
-    for w in (5, 15, 30): out[f"rv{w}"], out[f"n{w}"] = rv_window(t, S, w); out[f"z{w}"] = np.log(out[f"rv{w}"] / iv) * np.sqrt(2 * out[f"n{w}"])
-    r = np.r_[0.0, np.diff(np.log(S))]; dt = np.r_[0.0, np.diff(t)] / MPY; Tt = df.attrs["T_total"]
+    for w in (5, 15, 30): out[f"rv{w}"], out[f"n{w}"] = rv_window(t, S, w, df.attrs["rv_mpy"]); out[f"z{w}"] = np.log(out[f"rv{w}"] / iv) * np.sqrt(2 * out[f"n{w}"])
+    r = np.r_[0.0, np.diff(np.log(S))]; dt = np.r_[0.0, -np.diff(df.T_rem.values)]; Tt = df.attrs["T_total"]
     out["rvar_cum"] = np.cumsum(r * r); out["priced_frac"] = out.rvar_cum / (iv0 ** 2 * Tt); out["elapsed_frac"] = np.cumsum(dt) / Tt
     out["proj_ratio"] = (out.rvar_cum + iv ** 2 * df.T_rem) / (iv0 ** 2 * Tt)                       # projected day variance vs the variance priced at the start
     gam = 2 * bs_gamma(np.r_[S[0], S[:-1]], np.r_[S[0], S[:-1]], np.maximum(np.r_[df.T_rem.iloc[0], df.T_rem.values[:-1]], 1e-9), np.r_[iv[0], iv[:-1]])

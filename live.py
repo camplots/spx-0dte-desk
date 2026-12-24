@@ -35,5 +35,8 @@ if __name__ == "__main__":
     g.add_argument("--sim", action="store_true"); g.add_argument("--replay"); g.add_argument("--feed")
     ap.add_argument("--date"); ap.add_argument("--logs-dir", default="logs"); ap.add_argument("--rules", default="lab/rules.json"); ap.add_argument("--journal", default="paper_trades.csv")
     ap.add_argument("--mode", default="inferred", choices=["inferred", "blend", "convention"]); ap.add_argument("--seed", type=int, default=7); ap.add_argument("--reopt", action="store_true"); a = ap.parse_args()
+    if a.sim:                                           # simulated output never shares a folder or journal with real sessions
+        a.logs_dir, a.journal, lab = os.path.join("sim", "logs"), os.path.join("sim", "paper_trades.csv"), os.path.join("sim", "lab"); a.rules = os.path.join(lab, "rules.json")
+    else: lab = "lab"
     mode = "sim" if a.sim else ("replay" if a.replay else "feed")
-    run_session(mode, a.date, a.replay, a.feed, a.logs_dir, a.rules, a.journal, a.mode, a.seed, reopt=a.reopt)
+    run_session(mode, a.date, a.replay, a.feed, a.logs_dir, a.rules, a.journal, a.mode, a.seed, reopt=a.reopt, lab_dir=lab)
