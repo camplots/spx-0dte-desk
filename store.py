@@ -150,7 +150,7 @@ def import_journal(path):
     if not os.path.exists(path) or os.path.getsize(path) == 0: return 0
     j = pd.read_csv(path); con = db(); n = 0
     ses = next((c for c in ("session", "date") if c in j), None); rule = next((c for c in ("rule", "name") if c in j), None)
-    op = next((c for c in ("open_t", "t_open", "entry_t", "opened") if c in j), None); cl = next((c for c in ("close_t", "t_close", "exit_t", "closed") if c in j), None)
+    op = next((c for c in ("entry_time", "open_t", "t_open", "entry_t", "opened") if c in j), None); cl = next((c for c in ("exit_time", "close_t", "t_close", "exit_t", "closed") if c in j), None)
     for _, r in j.iterrows():
         key = (str(r[ses]) if ses else "", str(r[rule]) if rule else "", str(r[op]) if op else str(_))
         n += con.execute("INSERT OR REPLACE INTO paper_trades VALUES (?,?,?,?,?)", (*key[:3], str(r[cl]) if cl else None, r.to_json())).rowcount
