@@ -83,7 +83,7 @@ def packages(df, F, T, iv_atm, horizon=10.0, tp=1.0, mults=(0.6, 0.8, 1.0, 1.2, 
                     cands.append(dict(name=f"+{a} C{K[i]:.0f} +{b} P{K[j]:.0f}", fam="long gamma", legs=[("C", i, a), ("P", j, b)], cost=cost, spr=spr, delta=dl, gamma=gam, theta=th, req=req))
     for c in cands: c["gp15"] = 0.5 * c["gamma"] * (1.5 * iv_atm) ** 2 * F * F * h      # gamma P&L (pts) at 1.5x vol over the horizon
     cands = [c for c in cands if c["gp15"] >= tp]                                   # take-profit must be reachable
-    best = min(c["req"] for c in cands)
+    best = min((c["req"] for c in cands), default=np.nan)                          # late in the day no long-gamma package may reach take-profit
     pool = sorted([c for c in cands if c["req"] <= best + 0.05 * iv_atm], key=lambda c: c["cost"])
     long_c, seen = [], set()
     for c in pool:

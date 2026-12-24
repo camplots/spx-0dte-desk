@@ -43,8 +43,11 @@ def engine_from_chain(df, spot, minutes, t=None, history=()):
         c_ = dict(bid=d.c_bid.values, ask=d.c_ask.values, last=nn.copy(), vol=z.copy(), oi=d.c_oi.values, iv=d.c_iv_mid.values)
         p_ = dict(bid=d.p_bid.values, ask=d.p_ask.values, last=nn.copy(), vol=z.copy(), oi=d.p_oi.values, iv=d.p_iv_mid.values)
         eng.update(sf.Snapshot(tt or datetime(2026, 12, 21, 9, 31), float(sp), k, c_, p_, None))
-    for hd, hs, ht, *hm in history: snap(hd, hs, ht, hm[0] if hm else minutes)
-    snap(df, spot, t, minutes); return eng
+    # the engine compares snapshots strike by strike, so every snapshot goes on the day's union strike grid (NaN where a snapshot has no quote, as ibkr_feed.py does)
+    ks = sorted(set(df.strike).union(*(set(h[0].strike) for h in history)))
+    cut = lambda d: d.set_index("strike").reindex(ks).rename_axis("strike").reset_index().fillna({"c_oi": 0, "p_oi": 0})
+    for hd, hs, ht, *hm in history: snap(cut(hd), hs, ht, hm[0] if hm else minutes)
+    snap(cut(df), spot, t, minutes); return eng
 
 def _t_et(d):
     # quote time from the optional "t" column (UTC) as a naive New York time, which is what the engine panels expect
@@ -145,6 +148,11 @@ def notes_for(has_session):
        "Rules: the parameters the paper trader uses and whether they hold up. A rule only counts as validated with 10 or more out-of-sample sessions and a Holm-corrected p-value below 0.1. Everything else is a control.",
        "Equity, journal and recent trades are simulated fills at the bid/ask. No orders are ever sent.",
        "Until enough sessions are logged, the paper-trade panels stay empty."]),
+     ("Results: how the board's picks did", "Every structure the opportunity board ranked, from the database: entered at the bid/ask when ranked, then marked on every later snapshot and settled at the closing index level.", [
+       "Settled picks by type: short premium, long premium and directional structures, with the win rate and average P&L per one-lot after the close.",
+       "Board rank 1-3 by day: whether the top of the board did better than the rest.",
+       "Today's #1 picks: what each top pick would be worth if closed now at the bid/ask, and the best it has been.",
+       "Settlement uses IB's official daily close for SPX when it is available, otherwise the last snapshot's forward."]),
     ]
 
 CSS = """
@@ -229,6 +237,8 @@ if __name__ == "__main__":
     keep = [0, 1, 2, 3]                                             # only sections with real data are drawn: no simulated calibration, no empty research loop
     if a.session: figs.append(rt.render(rt.analyse(rt.load_session(a.session, close=a.close)), "SESSION: realised vs implied", False)); keep.append(4)
     if glob.glob(a.logs): figs.append(lw.lab_figure(a.logs, a.lab_dir, a.journal)); keep.append(5)
+    import os, store
+    if os.getenv("DESK_DB") and store.has_results(): figs.append(store.results_figure()); keep.append(6)
     for f in figs[1:]: f.update_layout(height=int(f.layout.height * a.scale), font=dict(size=13))      # taller sections, bigger text; the command board (first figure) is left as is
     for f in figs: f.update_layout(dragmode=False, font=dict(family=FONT), modebar=dict(bgcolor="rgba(0,0,0,0)", color="#9aa4b8", activecolor="#ffffff"))      # no drag or pinch zoom inside the charts
     save(figs, a.out, png=not a.no_png, notes=[notes_for(True)[i] for i in keep], subtitle=a.label)

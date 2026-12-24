@@ -1,0 +1,7 @@
+{
+  "name": "desk-preview",
+  "private": true,
+  "scripts": {
+    "start": "python3 -m http.server $PORT --bind $HOST"
+  }
+}

@@ -57,17 +57,29 @@ def fetch(ib, centre):
     strikes = [k for k in chain.strikes if abs(k - centre) <= WIDTH and k % 5 == 0]
     cons = [Option("SPX", expiry, k, r, "SMART", tradingClass="SPXW", currency="USD") for k in strikes for r in "CP"]
     ib.qualifyContracts(*cons); cons = [c for c in cons if c.conId]
-    tickers = [(c, ib.reqMktData(c, "101", False, False)) for c in cons]
+    tickers = [(c, ib.reqMktData(c, "100,101", False, False)) for c in cons]       # 100 = option volume, 101 = open interest
     ib.sleep(15)
-    quotes, delayed = {}, False
+    quotes, extra, delayed = {}, {}, False
     for c, t in tickers:
         oi = t.callOpenInterest if c.right == "C" else t.putOpenInterest
         quotes[(c.strike, c.right)] = (t.bid, t.bidSize, t.ask, t.askSize, oi)
+        g = t.modelGreeks; extra[(float(c.strike), c.right)] = dict(volume=t.volume, last=t.last, **({} if g is None else dict(iv=g.impliedVol, delta=g.delta, gamma=g.gamma, theta=g.theta, vega=g.vega)))
         delayed |= t.marketDataType in (3, 4)
         ib.cancelMktData(c)
-    return expiry, quotes, delayed
+    return expiry, quotes, delayed, extra
 
-def publish(expiry, quotes, delayed):
+def log_session(folder, path, day):
+    # whole-day session log (t New York time, like the engine panels; spot, ATM IV), one row per published snapshot, as build_static.py builds it; returned once it has two rows
+    import chain_snapshot as cs
+    from desk import pricing_minutes as pm
+    t = pd.Timestamp(pd.read_csv(path, usecols=["t"]).t.iloc[0]); df, F, spot, _ = cs.load(path, pm(t, day))
+    log = os.path.join(folder, "session.log"); new = not os.path.exists(log)
+    with open(log, "a") as f:
+        if new: f.write("t,spot,atm_iv\n")
+        f.write(f"{t.tz_localize('UTC').tz_convert(NY):%Y-%m-%d %H:%M:%S},{spot},{float(np.interp(F, df.strike, df.iv_mid.interpolate().bfill().ffill()))}\n")
+    return log if len(pd.read_csv(log)) >= 2 else None
+
+def publish(expiry, quotes, delayed, extra=None):
     now = datetime.now(timezone.utc); quoted = now - timedelta(minutes=15 if delayed else 0)
     mins = pricing_minutes(expiry, quoted.astimezone(NY))
     if mins < 20: raise RuntimeError("too close to expiry; keeping the last page")
@@ -75,15 +87,21 @@ def publish(expiry, quotes, delayed):
     d = chain_frame(quotes, quoted.strftime("%Y-%m-%d %H:%M:%S"), note)
     folder = os.path.join(ROOT, "data", "live", expiry); os.makedirs(folder, exist_ok=True)
     path = os.path.join(folder, f"{now:%Y%m%dT%H%M%S}.csv"); d.to_csv(path, index=False)
-    for old in sorted(glob.glob(os.path.join(folder, "*.csv")))[:-40]: os.remove(old)
+    for old in sorted(glob.glob(os.path.join(folder, "*.csv")))[:-400]: os.remove(old)        # keeps a whole session at a 60 s refresh
     label = f"SPXW {close_of(expiry):%d %b %Y} | {note} | updated {now.astimezone(NY):%H:%M} ET"
-    subprocess.run([sys.executable, "desk.py", path, "--history", os.path.join(folder, "*.csv"), "--minutes", f"{mins:.1f}",
-                    "--label", label, "--no-png", "--out", "public/next"], cwd=ROOT, check=True, timeout=600)
+    day = f"{close_of(expiry):%Y-%m-%d}"; session = log_session(folder, path, day)
+    cmd = [sys.executable, "desk.py", path, "--history", os.path.join(folder, "*.csv"), "--expiry", day, "--label", label, "--no-png", "--out", "public/next"]
+    if session: cmd += ["--session", session, "--close", close_of(expiry).strftime("%Y-%m-%d %H:%M")]
+    subprocess.run(cmd, cwd=ROOT, check=True, timeout=600)
     page = open(os.path.join(PUB, "next.html"), encoding="utf-8").read()
     page = page.replace('<meta charset="utf-8">', '<meta charset="utf-8"><meta http-equiv="refresh" content="120">', 1)
     open(os.path.join(PUB, "next.html"), "w", encoding="utf-8").write(page)
     os.replace(os.path.join(PUB, "next.html"), os.path.join(PUB, "index.html"))
     print(f"published {expiry} {len(d)} strikes, level {d.spot_img.iloc[0]}, {note}", flush=True)
+    if os.getenv("DESK_DB"):
+        import store
+        try: store.record(path, day, extra, delayed, f"{now:%Y-%m-%d %H:%M:%S}")
+        except Exception as e: print(f"[store] snapshot not saved: {type(e).__name__}: {e}", flush=True)
     return float(d.spot_img.iloc[0])
 
 class Handler(SimpleHTTPRequestHandler):

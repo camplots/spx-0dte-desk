@@ -4,4 +4,5 @@ WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 COPY . .
+RUN mkdir -p /app/journal /app/logs /app/lab && ln -s /app/journal/paper_trades.csv /app/paper_trades.csv
 CMD ["python", "autofeed.py"]
